@@ -1,0 +1,7 @@
+================================================================
+[20/29] CH.2 [1/10] SourceHYC OVERVIEW & DIRECTIVES
+================================================================
+SourceHYC is raw low-level HyperC with inline x86 assembly.
+Directives: #sourceHYC | #bootloader | #kernel
+Functions: U0 Name { asm { ... } } (auto-emits 'ret').
+================================================================

@@ -1,0 +1,7 @@
+================================================================
+[23/29] CH.2 [4/10] SourceHYC DIRECT VRAM (0xB800 & 0xA000)
+================================================================
+Text VRAM (0xB800): 2 bytes/cell (char + attr, e.g. 0x1E = yellow/blue).
+VGA VRAM (0xA000): 64,000 linear bytes (y * 320 + x).
+Use 'rep stosw' / 'rep stosb' for fast screen fills.
+================================================================

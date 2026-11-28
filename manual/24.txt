@@ -1,0 +1,7 @@
+================================================================
+[24/29] CH.2 [5/10] SourceHYC KEYBOARD & MOUSE BIOS
+================================================================
+Keyboard (INT 16h): xor ah, ah; int 0x16 (AL=ASCII, AH=scan).
+Non-blocking check: mov ah, 0x01; int 0x16 (ZF=1 if empty).
+PS/2 Port 0x64: mov al, 0xA8; out 0x64, al enables aux mouse.
+================================================================

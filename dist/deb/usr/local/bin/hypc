@@ -1,0 +1,1364 @@
+#!/usr/bin/env python3
+import sys, os, shutil, subprocess
+if len(sys.argv) > 1 and sys.argv[1] in ("auto", "--update"):
+    repo = os.path.expanduser("~/HyperC")
+    print("[hypc-auto] Updating HyperC from repository...")
+    if os.path.isdir(os.path.join(repo, ".git")):
+        subprocess.run(["git", "-C", repo, "pull", "--rebase"], check=False)
+    for tool in ("hypc", "hxman"):
+        src = os.path.join(repo, "bin", tool)
+        dst = os.path.join(os.path.dirname(os.path.abspath(__file__)), tool)
+        if os.path.isfile(src) and os.path.abspath(src) != os.path.abspath(dst):
+            shutil.copy2(src, dst)
+    print("[hypc-auto] HyperC toolchain & manual updated!")
+    sys.exit(0)
+import re
+import os, subprocess, sys
+
+COLORS = {
+    "black": 0, "blue": 1, "green": 2, "cyan": 3,
+    "red": 4, "purple": 5, "magenta": 5, "brown": 6,
+    "gray": 7, "grey": 7, "ltblue": 9, "ltgreen": 10,
+    "ltcyan": 11, "ltred": 12, "pink": 13, "yellow": 14,
+    "gold": 14, "white": 15
+}
+
+def die(line_no, msg):
+    sys.exit(f"[hypc STRICT ERROR] Line {line_no}: {msg}")
+
+def parse_int(val, line_no, lo, hi, label):
+    try:
+        n = int(val.strip(), 0)
+    except ValueError:
+        die(line_no, f"Invalid number '{val.strip()}' for {label}")
+    if not (lo <= n <= hi):
+        die(line_no, f"{label}={n} out of strict range [{lo}..{hi}]")
+    return n
+
+def parse_color(val, line_no):
+    v = val.strip().strip('"').lower()
+    return COLORS[v] if v in COLORS else parse_int(v, line_no, 0, 255, "color")
+
+def resolve_hdr(name):
+    for p in [name, os.path.expanduser(f"~/HyperC/library/{name}")]:
+        if os.path.isfile(p):
+            return p
+    sys.exit(f"[hypc STRICT ERROR] Missing header: {name}")
+
+def split_stmts(line, line_no):
+    if not line.endswith(";"):
+        die(line_no, f"Missing semicolon ';' at end of line: {line}")
+    stmts, cur, in_q = [], [], False
+    for ch in line:
+        if ch == '"':
+            in_q = not in_q
+            cur.append(ch)
+        elif ch == ";" and not in_q:
+            st = "".join(cur).strip()
+            if st:
+                stmts.append(st)
+            cur = []
+        else:
+            cur.append(ch)
+    if in_q:
+        die(line_no, "Unterminated string quote '\"'")
+    return stmts
+
+def emit_scaled_text(code, txt, px_x, px_y, fg, scale, base=0x8000):
+    msg = txt.encode("ascii", "strict") + b"\x00"
+    code += bytes([0xEB, len(msg)])
+    saddr = base + len(code)
+    code += msg
+    # Compact BIOS ROM font loop: SI=str, DI=px_x, BX=px_y
+    code += bytes([0x1E, 0xBE]) + saddr.to_bytes(2, "little")
+    code += bytes([0xBF]) + px_x.to_bytes(2, "little")
+    # .ch_lp: lodsb; test al,al; jz .done
+    ch_lp = len(code)
+    code += bytes([0x31, 0xC0, 0x8E, 0xD8, 0xAC, 0x84, 0xC0, 0x75, 0x03, 0xE9, 0x00, 0x00])
+    # BP = 0xFA6E + AL*8
+    code += bytes([0x30, 0xE4, 0xC1, 0xE0, 0x03, 0x05, 0x6E, 0xFA, 0x89, 0xC5])
+    # CX = 8 (rows), DX = px_y
+    code += bytes([0xB9, 0x08, 0x00, 0xBA]) + px_y.to_bytes(2, "little")
+    # .row_lp: push cx; mov ax, 0xF000; mov ds, ax; mov ah, [ds:bp]; inc bp; pop cx; push cx; mov cx, 8
+    row_lp = len(code)
+    code += bytes([0x51, 0xB8, 0x00, 0xF0, 0x8E, 0xD8, 0x8A, 0x66, 0x00, 0x45, 0x59, 0x51, 0xB9, 0x08, 0x00, 0x57])
+    # .bit_lp: shl ah,1; jnc .skip; draw scale x scale at (DI, DX)
+    bit_lp = len(code)
+    code += bytes([0xD0, 0xE4, 0x73, 0x15])
+    # plot scale x scale
+    code += bytes([0x53, 0x51, 0x69, 0xDA, 0x40, 0x01, 0x01, 0xFB, 0xB0, fg])
+    for dy in range(scale):
+        for dx in range(scale):
+            off = dy * 320 + dx
+            code += bytes([0x26, 0x88, 0x87]) + off.to_bytes(2, "little")
+    code += bytes([0x59, 0x5B])
+    # Patch jnc skip distance dynamically
+    skip_len = 12 + 5 * scale * scale
+    code[bit_lp + 3] = skip_len
+    code += bytes([0x83, 0xC7, scale, 0xE2, (bit_lp - (len(code) + 2)) & 0xFF])
+    code += bytes([0x5F, 0x83, 0xC2, scale, 0x59, 0xE2, (row_lp - (len(code) + 2)) & 0xFF])
+    code += bytes([0x83, 0xC7, 8 * scale, 0xE9]) + (ch_lp - (len(code) + 3)).to_bytes(2, "little", signed=True)
+    # Patch jz .done distance dynamically
+    code[ch_lp + 10:ch_lp + 12] = (len(code) - (ch_lp + 12)).to_bytes(2, 'little', signed=True)
+    code += bytes([0x1F])
+    return code
+
+def is_holyc_asm(src_text):
+    for ln in src_text.splitlines():
+        st = ln.split("//", 1)[0].strip()
+        if any(st.startswith(k) for k in ("mov ", "xor ", "int ", "jmp ", "call ", "push ", "pop ", "rep ", "imul ", "cmp ")) or ": db " in st or ": dw " in st:
+            return True
+    return False
+
+def compile_holyc_asm(src_text, base_addr=0x7C00):
+    import subprocess, tempfile
+    is_boot = "#kernel" not in src_text
+    org = base_addr if not is_boot else 0x7C00
+    asm_lines = ["BITS 16", f"ORG 0x{org:X}", "jmp Main"]
+    in_fn = False
+    def expand_includes(txt):
+        out = []
+        for l in txt.splitlines():
+            m = re.match(r'^\s*#include\s*[<"]([^>"]+)[>"]', l)
+            if m:
+                inc_name = m.group(1)
+                found = None
+                for r_dir, _, fns in os.walk(os.path.expanduser("~/HyperC")):
+                    if inc_name in fns:
+                        found = os.path.join(r_dir, inc_name)
+                        break
+                if found:
+                    out.append(expand_includes(open(found).read()))
+                    continue
+                if inc_name == "hymn.h":
+                    out.append("""
+U0 UpdateHymn {
+    mov bx, [hymn_idx]
+    and bx, 7
+    shl bx, 1
+    mov ax, [hymn_notes + bx]
+    mov dx, ax
+    mov al, 0xB6
+    out 0x43, al
+    mov ax, dx
+    out 0x42, al
+    mov al, ah
+    out 0x42, al
+    in al, 0x61
+    or al, 3
+    out 0x61, al
+    inc word [hymn_tick]
+    test word [hymn_tick], 7
+    jnz .h_done
+    inc word [hymn_idx]
+.h_done:
+}
+U0 StopHymn {
+    in al, 0x61
+    and al, 0xFC
+    out 0x61, al
+}
+hymn_idx: dw 0
+hymn_tick: dw 0
+hymn_notes: dw 2711, 2280, 1809, 2280, 2031, 1809, 1521, 1809
+""")
+                    continue
+            out.append(l)
+        return "\n".join(out)
+    src_text = expand_includes(src_text)
+    src_text = re.sub(r"/\*.*?\*/", "", src_text, flags=re.S)
+    src_text = re.sub(r"\basm\s*\{", "", src_text)
+    src_text = re.sub(r"/\*.*?\*/", "", src_text, flags=re.S)
+    src_text = re.sub(r"\basm\s*\{", "", src_text)
+    for raw in src_text.splitlines():
+        if raw.strip().startswith(";"):
+            continue
+        ln = re.sub(r'//(?=(?:[^"]*"[^"]*")*[^"]*$)[^\n]*', "", raw).strip()
+        if not ln or ln.startswith("#"):
+            continue
+        if ln.startswith("U0 ") and ln.endswith("{"):
+            asm_lines.append(f"{ln[3:-1].strip()}:")
+            in_fn = True
+            continue
+        if ln == "}":
+            if in_fn:
+                asm_lines.append("ret")
+                in_fn = False
+            continue
+        parts = [ln] if re.search(r":\s*d[bwdq]\b", ln) else [x.strip() for x in re.split(r';(?=(?:[^"]*"[^"]*")*[^"]*$)', ln) if x.strip() and not re.match(r"^(\d+\.|[A-Z][a-z]+\s+[A-Za-z])", x.strip())]
+        for stmt in parts:
+            if stmt.endswith(":"):
+                asm_lines.append(stmt)
+            elif ": db " in stmt or ": dw " in stmt:
+                lbl, rest = stmt.split(":", 1)
+                asm_lines.append(f"{lbl.strip()}: {rest.strip()}")
+            elif stmt.isidentifier() and stmt.lower() not in ("cld","std","cli","sti","hlt","ret","nop","stosb","stosw","stosd","movsb","movsw","movsd","lodsb","lodsw","cbw","cwd","cdq","pusha","popa","pushf","popf","leave","iret"):
+                asm_lines.append(f"call {stmt}")
+            else:
+                asm_lines.append(stmt)
+    if is_boot:
+        asm_lines += ["times 510-($-$$) db 0", "dw 0xAA55"]
+    with tempfile.TemporaryDirectory() as td:
+        s_file, b_file = f"{td}/prog.asm", f"{td}/prog.bin"
+        open(s_file, "w").write("\n".join(asm_lines) + "\n")
+        res = subprocess.run(["nasm", "-f", "bin", s_file, "-o", b_file], capture_output=True, text=True)
+        if res.returncode != 0:
+            raise RuntimeError(f"ASM Error: {res.stderr.strip()}")
+        raw_bin = open(b_file, "rb").read()
+    if is_boot:
+        return raw_bin[:512], True
+    return b"HCD\x01" + bytes(12) + raw_bin, False
+
+def compile_hc(src_path, headers, start_vga=False, base_addr=None):
+    if is_holyc_asm(open(src_path).read()):
+        return compile_holyc_asm(open(src_path).read(), base_addr or 0x8000)
+    cur_base_addr = base_addr if base_addr is not None else 0x8000
+    raw_text = open(src_path).read()
+    is_boot = any(l.strip().startswith("#bootloader") for l in raw_text.splitlines())
+    is_kern = any(l.strip().startswith("#kernel") for l in raw_text.splitlines())
+    connected_blobs = bytearray()
+    boot_target = None
+    for l in raw_text.splitlines():
+        st = l.strip()
+        if st.startswith("#bootloader") and "[" in st and "]" in st:
+            inner = st[st.index("[")+1:st.index("]")].strip()
+            boot_target = (inner[5:] if inner.startswith("load ") else inner).strip(" \"\x27")
+    if "U0 Main" not in raw_text:
+        sys.exit("[hypc STRICT ERROR] Missing required entry point: U0 Main { ... }")
+
+    lines = []
+    for h in headers:
+        lines.extend(open(resolve_hdr(h)).readlines())
+    lines.extend(raw_text.splitlines(True))
+
+    code = bytearray([0xFA, 0x31, 0xC0, 0x8E, 0xD8, 0x8E, 0xC0, 0x8E, 0xD0, 0xBC, 0x00, 0x7B, 0xFB, 0xFC])
+    in_vga = start_vga; key_binds = []; enter_fn = None; shell_cfg = (2, 0, ">", 15); fs_signs = {}; fs_data = []; active_fs = None; install_mode = None; cur_cmd = None; cmds = {}
+    brace_depth = 0
+    mouse_cfg = [160, 100, 15]
+
+    for idx, raw in enumerate(lines, 1):
+        s, _, _ = raw.partition("//")
+        s = s.strip()
+        if not s or s.startswith("#"):
+            continue
+        if s.startswith("U0 Main"):
+            if "{" not in s:
+                die(idx, "U0 Main must open with '{'")
+            brace_depth += 1
+            continue
+        if s == "{":
+            brace_depth += 1
+            continue
+        if s.startswith("cmd(") and s.endswith("{"):
+            cname, _, _ = s[4:].partition(")"); cname = cname.strip().strip('"')
+            if not cname:
+                die(idx, "cmd(\"name\") { requires a command name")
+            cur_cmd = cname
+            cmds[cur_cmd] = []
+            brace_depth += 1
+            continue
+        if s == "}":
+            brace_depth -= 1
+            if brace_depth < 0:
+                die(idx, "Unexpected closing '}'")
+            cur_cmd = None
+            continue
+        if cur_cmd is not None:
+            cmds[cur_cmd].extend(split_stmts(s, idx))
+            continue
+
+        for stmt in split_stmts(s, idx):
+            if stmt.startswith('"') and stmt.endswith('"') and len(stmt) >= 2:
+                msg = stmt[1:-1].encode("ascii", "strict") + b"\r\n\x00"
+                if len(msg) > 125:
+                    die(idx, "String literal exceeds 124 characters")
+                code += bytes([0xEB, len(msg)])
+                addr = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code)
+                code += msg
+                code += bytes([0xBE]) + addr.to_bytes(2, "little")
+                code += bytes([0xB4, 0x0E, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7])
+            elif stmt.startswith("math(") and stmt.endswith(")"):
+                args = [a.strip().strip('"').strip("'") for a in stmt[5:-1].split(",")]
+                op = args[0].lower() if len(args) > 0 else "add"
+                nums = [int(x) for x in args[1:] if x.lstrip("-").isdigit()]
+                res = nums[0] if nums else 0
+                for n in nums[1:]:
+                    if op == "add": res += n
+                    elif op == "sub": res -= n
+                    elif op == "mul": res *= n
+                    elif op == "div" and n != 0: res //= n
+                res &= 0xFFFF
+                code += b"\xb8" + res.to_bytes(2, "little") + b"\xa3\x80\x06"
+            elif stmt == "mathrprint":
+                # Print unsigned 16-bit integer stored at [0x0680] via BIOS INT 10h
+                code += b"\xa1\x80\x06\xbb\x0a\x00\x31\xc9\x31\xd2\xf7\xf3\x52\x41\x85\xc0\x75\xf6\x58\x04\x30\xb4\x0e\xcd\x10\xe2\xf7"
+    
+            elif stmt.startswith("hexboot(") and stmt.endswith(")"):
+                raw_hex = stmt[8:-1].strip().strip('"').strip("'")
+                if raw_hex.lower().startswith("0x"):
+                    raw_hex = raw_hex[2:]
+                if len(raw_hex) % 2 == 1:
+                    raw_hex = "0" + raw_hex
+                sig = (bytes.fromhex(raw_hex) if raw_hex else b"\x01")[:30]
+                payload = bytes([len(sig)]) + sig
+                # Store [len + sig] at 0x0000:0x06A0, read sectors 2..17 -> 0x8000, jump 0x0000:0x8000
+                code += bytes([0xEB, len(payload)]) + payload
+                src_addr = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code) - len(payload)
+                code += (
+                    b"\xfa\x31\xc0\x8e\xd8\x8e\xc0\x8e\xd0\xbc\x00\x7c"
+                    b"\xbe" + src_addr.to_bytes(2, "little") +
+                    b"\xbf\xa0\x06\xb9" + len(payload).to_bytes(2, "little") + b"\xfc\xf3\xa4\xfb"
+                    b"\xb4\x02\xb0\x10\xb5\x00\xb1\x02\xb6\x00\xbb\x00\x80\xcd\x13"
+                    b"\xea\x00\x80\x00\x00"
+                )
+            elif stmt.startswith("hexbootin(") and stmt.endswith(")"):
+                parts = [a.strip() for a in stmt[10:-1].split(",")]
+                raw_hex = parts[0].strip('"').strip("'")
+                btype = parts[1].strip('"').strip("'").lower() if len(parts) > 1 else "kernel"
+                if btype not in ("boot", "kernel"):
+                    die(idx, f"hexbootin type must be 'boot' or 'kernel', got '{btype}'")
+                if raw_hex.lower().startswith("0x"):
+                    raw_hex = raw_hex[2:]
+                if len(raw_hex) % 2 == 1:
+                    raw_hex = "0" + raw_hex
+                sig = (bytes.fromhex(raw_hex) if raw_hex else b"\x01")[:30]
+                payload = bytes([len(sig)]) + sig
+                err_msg = f"[HEXBOOT ERROR] Signature mismatch for {btype}\r\n\x00".encode("ascii")
+                blob = payload + err_msg
+                code += bytes([0xEB, len(blob)]) + blob
+                blob_addr = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code) - len(blob)
+                err_addr = blob_addr + len(payload)
+                # Compare [0x06A0] with expected payload; on mismatch print err_msg & halt
+                code += (
+                    b"\xbe" + blob_addr.to_bytes(2, "little") +
+                    b"\xbf\xa0\x06\xb9" + len(payload).to_bytes(2, "little") + b"\xfc\xf3\xa6\x74\x10"
+                    b"\xbe" + err_addr.to_bytes(2, "little") +
+                    b"\xb4\x0e\xac\x84\xc0\x74\x04\xcd\x10\xeb\xf7\xfa\xf4"
+                )
+            elif stmt == "cls":
+                in_vga = start_vga; key_binds = []; enter_fn = None; shell_cfg = (2, 0, ">", 15); fs_signs = {}; fs_data = []; active_fs = None; install_mode = None; cur_cmd = None; cmds = {}
+                code += bytes([0xB8, 0x03, 0x00, 0xCD, 0x10])
+
+            elif stmt == "vga":
+                in_vga = True
+                code += bytes([0xB8, 0x13, 0x00, 0xCD, 0x10, 0xB8, 0x00, 0xA0, 0x8E, 0xC0])
+
+            elif stmt.startswith("pixel(") and stmt.endswith(")"):
+                if not in_vga:
+                    die(idx, "pixel() called before 'vga;'")
+                parts = [x.strip().strip('"') for x in stmt[6:-1].split(",")]
+                if len(parts) == 3:
+                    px = parse_int(parts[0], idx, 0, 319, "x")
+                    py = parse_int(parts[1], idx, 0, 199, "y")
+                    c  = parse_color(parts[2], idx)
+                    off = py * 320 + px
+                    code += bytes([0x26, 0xC6, 0x06]) + off.to_bytes(2, "little") + bytes([c])
+                elif len(parts) == 8:
+                    px = parse_int(parts[0], idx, 0, 319, "x")
+                    py = parse_int(parts[1], idx, 0, 199, "y")
+                    pz = parse_int(parts[2], idx, 0, 200, "z")
+                    pr = parse_int(parts[3], idx, 0, 319, "row")
+                    pc = parse_int(parts[4], idx, 0, 319, "col")
+                    c  = parse_color(parts[5], idx)
+                    pw = parse_int(parts[6], idx, 1, 320, "width")
+                    pl = parse_int(parts[7], idx, 1, 200, "length")
+                    # Project Z depth toward screen center (160, 100) + row*8/col*8 offset
+                    proj_x = max(0, min(319, int(160 + (px + pc - 160) * (64.0 / (64.0 + pz)))))
+                    proj_y = max(0, min(199, int(100 + (py + int(pr * 199.0 / 319.0) - 100) * (64.0 / (64.0 + pz)))))
+                    w = max(1, min(320 - proj_x, int(pw * (64.0 / (64.0 + pz)))))
+                    h = max(1, min(200 - proj_y, int(pl * (64.0 + 0) / (64.0 + pz))))
+                    off = proj_y * 320 + proj_x
+                    code += bytes([0xBF]) + off.to_bytes(2, "little") + bytes([0xB0, c, 0xBA]) + h.to_bytes(2, "little")
+                    code += bytes([0xB9]) + w.to_bytes(2, "little") + bytes([0xF3, 0xAA, 0x81, 0xC7]) + (320 - w).to_bytes(2, "little") + bytes([0x4A, 0x75, 0xF1])
+                else:
+                    die(idx, "pixel() takes 3 args or 8 args: pixel(x, y, z, row, col, \"color\", \"width\", \"length\")")
+
+            elif stmt.startswith("gradient(") and stmt.endswith(")"):
+                if not in_vga:
+                    die(idx, "gradient() called before 'vga;'")
+                parts = [x.strip().strip('"') for x in stmt[9:-1].split(",")]
+                if len(parts) < 5 or len(parts) > 8:
+                    die(idx, 'gradient("c1","c2","c3","c4","c5","length","width","highth") expects 5 to 8 arguments')
+                cols = [parse_color(c_str, idx) for c_str in parts[:-3]]
+                g_len = min(320, max(1, parse_int(parts[-3], idx, 1, 4096, "length")))
+                g_wid = min(320, max(1, parse_int(parts[-2], idx, 1, 4096, "width")))
+                g_hgt = min(200, max(1, parse_int(parts[-1], idx, 1, 4096, "highth")))
+                draw_w = min(320, max(g_len, g_wid))
+                draw_h = min(200, g_hgt)
+                # Split draw_h into horizontal color bands across the specified colors
+                n_cols = len(cols)
+                code += bytes([0xB8, 0x00, 0xA0, 0x8E, 0xC0])
+                for band_i, b_col in enumerate(cols):
+                    y0 = (band_i * draw_h) // n_cols
+                    y1 = ((band_i + 1) * draw_h) // n_cols
+                    bh = max(1, y1 - y0)
+                    if y0 >= 200 or bh <= 0:
+                        continue
+                    if y0 + bh > 200:
+                        bh = 200 - y0
+                    code += (
+                        bytes([0xBF]) + (y0 * 320).to_bytes(2, "little") +
+                        bytes([0xB0, b_col, 0xBA]) + bh.to_bytes(2, "little") +
+                        bytes([0xB9]) + draw_w.to_bytes(2, "little") +
+                        bytes([0xF3, 0xAA, 0x81, 0xC7]) + (320 - draw_w).to_bytes(2, "little") +
+                        bytes([0x4A, 0x75, 0xF1])
+                    )
+
+            elif stmt.startswith("taskbar(") and stmt.endswith(")"):
+                if not in_vga:
+                    die(idx, "taskbar() called before 'vga;'")
+                parts = [x.strip().strip('"') for x in stmt[8:-1].split(",")]
+                if len(parts) != 7:
+                    die(idx, 'taskbar("color","length","width","higth","pos","pos","pos") requires 7 arguments')
+                tb_col = parse_color(parts[0], idx)
+                tb_len = min(320, max(1, parse_int(parts[1], idx, 1, 4096, "length")))
+                tb_wid = min(320, max(1, parse_int(parts[2], idx, 1, 4096, "width")))
+                tb_hgt = min(200, max(1, parse_int(parts[3], idx, 1, 4096, "higth")))
+                p1, p2, p3 = parts[4].lower(), parts[5].lower(), parts[6].lower()
+                draw_w = min(320, max(tb_len, tb_wid))
+                draw_h = min(200, tb_hgt)
+                # Resolve x, y from pos arguments (supports "bottom"/"top"/"left"/"right" or numeric x, y)
+                tx, ty = 0, 200 - draw_h
+                for p_tok in (p1, p2, p3):
+                    if p_tok == "bottom":
+                        ty = max(0, 200 - draw_h)
+                    elif p_tok == "top":
+                        ty = 0
+                    elif p_tok == "left":
+                        tx = 0
+                    elif p_tok == "right":
+                        tx = max(0, 320 - draw_w)
+                if p1.isdigit():
+                    tx = min(319, int(p1))
+                if p2.isdigit():
+                    ty = min(199, int(p2))
+                if tx + draw_w > 320:
+                    draw_w = 320 - tx
+                if ty + draw_h > 200:
+                    draw_h = 200 - ty
+                # Draw main taskbar body + 1px white top highlight edge
+                code += (
+                    bytes([0xB8, 0x00, 0xA0, 0x8E, 0xC0, 0xBF]) + (ty * 320 + tx).to_bytes(2, "little") +
+                    bytes([0xB0, tb_col, 0xBA]) + draw_h.to_bytes(2, "little") +
+                    bytes([0xB9]) + draw_w.to_bytes(2, "little") +
+                    bytes([0xF3, 0xAA, 0x81, 0xC7]) + (320 - draw_w).to_bytes(2, "little") +
+                    bytes([0x4A, 0x75, 0xF1])
+                )
+                code += bytes([0xBF]) + (ty * 320 + tx).to_bytes(2, "little") + bytes([0xB0, 0x0F, 0xB9]) + draw_w.to_bytes(2, "little") + bytes([0xF3, 0xAA])
+
+            elif stmt == "sysinfo":
+                msg = b"[SYS] HyperC x86 Real-Mode Kernel OK\r\n\x00"
+                code += bytes([0xEB, len(msg)]) + msg + bytes([0xBE]) + ((base_addr or 0x8000)+len(code)-len(msg)).to_bytes(2,"little") + bytes([0xB4,0x0E,0xB3,0x0B,0xAC,0x84,0xC0,0x74,0x04,0xCD,0x10,0xEB,0xF7])
+            elif stmt == "shutdown":
+                code += bytes([0xB8, 0x07, 0x53, 0xBB, 0x01, 0x00, 0xB9, 0x03, 0x00, 0xCD, 0x15, 0xF4])
+            elif stmt == "beep_melody":
+                for f in (440, 554, 659, 880):
+                    d = 1193180 // f
+                    code += bytes([0xB0,0xB6,0xE6,0x43,0xB8])+d.to_bytes(2,"little")+bytes([0xE6,0x42,0x88,0xE0,0xE6,0x42,0xE4,0x61,0x0C,0x03,0xE6,0x61,0xB4,0x86,0xB9,0x01,0x00,0xBA,0x86,0xA0,0xCD,0x15,0xE4,0x61,0x24,0xFC,0xE6,0x61])
+            elif stmt == "vsync":
+                code += bytes([0xBA, 0xDA, 0x03, 0xEC, 0xA8, 0x08, 0x75, 0xFB, 0xEC, 0xA8, 0x08, 0x74, 0xFB])
+            elif stmt.startswith("palette(") and stmt.endswith(")"):
+                ci, r, g, b = [parse_int(x, idx, 0, 255, "pal") for x in stmt[8:-1].split(",")]
+                code += bytes([0xBA, 0xC8, 0x03, 0xB0, ci, 0xEE, 0x42, 0xB0, r&63, 0xEE, 0xB0, g&63, 0xEE, 0xB0, b&63, 0xEE])
+            elif stmt.startswith("border(") and stmt.endswith(")"):
+                bc = parse_color(stmt[7:-1].strip().strip('"'), idx)
+                code += bytes([0xB8,0x00,0xA0,0x8E,0xC0,0x31,0xFF,0xB0,bc,0xB9,0x40,0x01,0xF3,0xAA,0xBF,0xC0,0xF8,0xB9,0x40,0x01,0xF3,0xAA])
+            elif stmt.startswith("progressbar(") and stmt.endswith(")"):
+                px_s, py_s, pw_s, pct_s, pc_s = [x.strip() for x in stmt[12:-1].split(",")]
+                px, py, pw, pct = parse_int(px_s,idx,0,300,"x"), parse_int(py_s,idx,0,190,"y"), parse_int(pw_s,idx,10,320,"w"), parse_int(pct_s,idx,0,100,"pct")
+                fw = max(1, (pw * pct) // 100)
+                code += bytes([0xB8,0x00,0xA0,0x8E,0xC0,0xBF]) + (py*320+px).to_bytes(2,"little") + bytes([0xB0,parse_color(pc_s,idx),0xBA,0x08,0x00,0xB9]) + fw.to_bytes(2,"little") + bytes([0xF3,0xAA,0x81,0xC7]) + (320-fw).to_bytes(2,"little") + bytes([0x4A,0x75,0xF1])
+            elif stmt == "vsync":
+                code += bytes([0xBA, 0xDA, 0x03, 0xEC, 0xA8, 0x08, 0x75, 0xFB, 0xEC, 0xA8, 0x08, 0x74, 0xFB])
+            elif stmt == "a20":
+                code += bytes([0xE4, 0x92, 0x0C, 0x02, 0xE6, 0x92])
+            elif stmt == "rtc":
+                code += bytes([0xB4,0x02,0xCD,0x1A,0x88,0xE8,0xC0,0xE8,0x04,0x04,0x30,0xB4,0x0E,0xB3,0x0F,0xCD,0x10,0x88,0xE8,0x24,0x0F,0x04,0x30,0xCD,0x10,0xB0,0x3A,0xCD,0x10,0x88,0xC8,0xC0,0xE8,0x04,0x04,0x30,0xCD,0x10,0x88,0xC8,0x24,0x0F,0x04,0x30,0xCD,0x10])
+            elif stmt == "templecross":
+                code += b'\xb8\x13\x00\xcd\x10\xfch\x00\xa0\x071\xff\xb9\x00\xfa\xb0\x01\xf3\xaa\xbf\x1a5\xbb|\x00\xb9\x0c\x00\xb0\x0e\xf3\xaa\x81\xc74\x01Ku\xf2\xbfs_\xbb\x0c\x00\xb9Z\x00\xb0\x0e\xf3\xaa\x81\xc7\xe6\x00Ku\xf2\xbf\x8e\x1e\xbb\x05\x00\xb9$\x00\xb0\x0f\xf3\xaa\x81\xc7\x1c\x01Ku\xf2'
+            elif stmt == "templecross":
+                code += b'\xb8\x13\x00\xcd\x10\xfch\x00\xa0\x071\xff\xb9\x00\xfa\xb0\x01\xf3\xaa\xbf\x1a5\xbb|\x00\xb9\x0c\x00\xb0\x0e\xf3\xaa\x81\xc74\x01Ku\xf2\xbfs_\xbb\x0c\x00\xb9Z\x00\xb0\x0e\xf3\xaa\x81\xc7\xe6\x00Ku\xf2\xbf\x8e\x1e\xbb\x05\x00\xb9$\x00\xb0\x0f\xf3\xaa\x81\xc7\x1c\x01Ku\xf2'
+                # Switch to 320x200 VGA, draw cyan halo circle & golden cross in 0xA000
+                code += (
+                    b"\xb8\x13\x00\xcd\x10\xb8\x00\xa0\x8e\xc0"
+                    b"\xbf\x8e\x2b\xba\x78\x00\xb9\x10\x00\xb0\x0e\xf3\xaa\x81\xc7\x30\x01\x4a\x75\xf3"
+                    b"\xbf\x68\x53\xba\x10\x00\xb9\x5c\x00\xb0\x0e\xf3\xaa\x81\xc7\xe4\x00\x4a\x75\xf3"
+                )
+
+            elif stmt == "memtest":
+                # Print header + query BIOS INT 15h AX=E801h (with AH=88h fallback) -> print total MB
+                hdr = b"[MEMTEST] Probing Physical RAM... Total Detected: \x00"
+                code += bytes([0xEB, len(hdr)])
+                h_addr = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code)
+                code += hdr
+                code += bytes([0xBE]) + h_addr.to_bytes(2, "little")
+                code += b"\xb4\x0e\xac\x84\xc0\x74\x04\xcd\x10\xeb\xf7"
+                # INT 15h AX=E801h -> AX=KB (1M..16M), BX=64KB blocks (>16M)
+                # Total MB = (AX >> 10) + (BX >> 4) + 1 (for 1st MB)
+                code += (
+                    b"\x31\xc0\x31\xdb\xb8\x01\xe8\xcd\x15\x73\x08"
+                    b"\xb4\x88\xcd\x15\x31\xdb\xeb\x00"
+                    b"\xc1\xe8\x0a\xc1\xeb\x04\x01\xd8\x40"
+                    b"\xbb\x0a\x00\x31\xc9\x31\xd2\xf7\xf3\x52\x41\x85\xc0\x75\xf6"
+                    b"\x58\x04\x30\xb4\x0e\xcd\x10\xe2\xf7"
+                )
+                sfx = b" MB OK\r\n\x00"
+                code += bytes([0xEB, len(sfx)])
+                s_addr = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code)
+                code += sfx
+                code += bytes([0xBE]) + s_addr.to_bytes(2, "little")
+                code += b"\xb4\x0e\xac\x84\xc0\x74\x04\xcd\x10\xeb\xf7"
+
+            elif stmt == "memtest":
+                # Print header + query BIOS INT 15h AX=E801h (with AH=88h fallback) -> print total MB
+                hdr = b"[MEMTEST] Probing Physical RAM... Total Detected: \x00"
+                code += bytes([0xEB, len(hdr)])
+                h_addr = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code)
+                code += hdr
+                code += bytes([0xBE]) + h_addr.to_bytes(2, "little")
+                code += b"\xb4\x0e\xac\x84\xc0\x74\x04\xcd\x10\xeb\xf7"
+                # INT 15h AX=E801h -> AX=KB (1M..16M), BX=64KB blocks (>16M)
+                # Total MB = (AX >> 10) + (BX >> 4) + 1 (for 1st MB)
+                code += (
+                    b"\x31\xc0\x31\xdb\xb8\x01\xe8\xcd\x15\x73\x08"
+                    b"\xb4\x88\xcd\x15\x31\xdb\xeb\x00"
+                    b"\xc1\xe8\x0a\xc1\xeb\x04\x01\xd8\x40"
+                    b"\xbb\x0a\x00\x31\xc9\x31\xd2\xf7\xf3\x52\x41\x85\xc0\x75\xf6"
+                    b"\x58\x04\x30\xb4\x0e\xcd\x10\xe2\xf7"
+                )
+                sfx = b" MB OK\r\n\x00"
+                code += bytes([0xEB, len(sfx)])
+                s_addr = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code)
+                code += sfx
+                code += bytes([0xBE]) + s_addr.to_bytes(2, "little")
+                code += b"\xb4\x0e\xac\x84\xc0\x74\x04\xcd\x10\xeb\xf7"
+
+            elif stmt in ("memcheck", "cpuinfo", "panic"):
+                msgs = {"memcheck": b"[MEM] 640KB Base RAM OK\r\n\x00", "cpuinfo": b"[CPU] x86 16-bit Real Mode\r\n\x00", "panic": b"[KERNEL PANIC] System Halted\r\n\x00"}
+                m = msgs[stmt]
+                code += bytes([0xEB, len(m)]) + m + bytes([0xBE]) + ((base_addr or 0x8000)+len(code)-len(m)).to_bytes(2,"little") + bytes([0xB4,0x0E,0xB3,0x0C if stmt=="panic" else 0x0A,0xAC,0x84,0xC0,0x74,0x04,0xCD,0x10,0xEB,0xF7]) + (b"\xFA\xF4" if stmt=="panic" else b"")
+            elif stmt.startswith("poke(") and stmt.endswith(")"):
+                ad, vl = [parse_int(v, idx, 0, 0xFFFF, "arg") for v in stmt[5:-1].split(",")]
+                code += bytes([0x31,0xC0,0x8E,0xC0,0x26,0xC6,0x06]) + ad.to_bytes(2,"little") + bytes([vl & 0xFF])
+            elif stmt.startswith("peek(") and stmt.endswith(")"):
+                ad = parse_int(stmt[5:-1], idx, 0, 0xFFFF, "addr")
+                code += bytes([0x31,0xC0,0x8E,0xC0,0x26,0xA0]) + ad.to_bytes(2,"little")
+            elif stmt.startswith("palette(") and stmt.endswith(")"):
+                ci, r, g, b = [parse_int(x, idx, 0, 255, "pal") for x in stmt[8:-1].split(",")]
+                code += bytes([0xBA, 0xC8, 0x03, 0xB0, ci, 0xEE, 0x42, 0xB0, r&63, 0xEE, 0xB0, g&63, 0xEE, 0xB0, b&63, 0xEE])
+            elif stmt.startswith("outb(") and stmt.endswith(")"):
+                pt, vl = [parse_int(x, idx, 0, 0xFFFF, "io") for x in stmt[5:-1].split(",")]
+                code += bytes([0xBA]) + pt.to_bytes(2,"little") + bytes([0xB0, vl & 0xFF, 0xEE])
+            elif stmt.startswith("inb(") and stmt.endswith(")"):
+                pt = parse_int(stmt[4:-1], idx, 0, 0xFFFF, "port")
+                code += bytes([0xBA]) + pt.to_bytes(2,"little") + bytes([0xEC])
+            elif stmt.startswith("progressbar(") and stmt.endswith(")"):
+                px, py, pw, pct = [parse_int(x, idx, 0, 320, "pb") for x in stmt[12:-1].split(",")[:4]]
+                pc = parse_color(stmt[12:-1].split(",")[4].strip().strip('"'), idx)
+                fw = max(1, (pw * min(100, pct)) // 100)
+                code += bytes([0xB8,0x00,0xA0,0x8E,0xC0,0xBF]) + (py*320+px).to_bytes(2,"little") + bytes([0xB0,pc,0xBA,0x08,0x00,0xB9]) + fw.to_bytes(2,"little") + bytes([0xF3,0xAA,0x81,0xC7]) + (320-fw).to_bytes(2,"little") + bytes([0x4A,0x75,0xF1])
+            elif stmt.startswith("window(") and stmt.endswith(")"):
+                wx, wy, ww, wh = [parse_int(x, idx, 0, 320, "win") for x in stmt[7:-1].split(",")[:4]]
+                wt, wc = stmt[7:-1].split(",")[4].strip().strip('"'), parse_color(stmt[7:-1].split(",")[5].strip().strip('"'), idx)
+                code += bytes([0xB8,0x00,0xA0,0x8E,0xC0,0xBF]) + (wy*320+wx).to_bytes(2,"little") + bytes([0xB0,wc,0xBA]) + wh.to_bytes(2,"little") + bytes([0xB9]) + ww.to_bytes(2,"little") + bytes([0xF3,0xAA,0x81,0xC7]) + (320-ww).to_bytes(2,"little") + bytes([0x4A,0x75,0xF1])
+                code = emit_scaled_text(code, wt, wx+4, wy+3, 15, 1, cur_base_addr)
+            elif stmt.startswith("button(") and stmt.endswith(")"):
+                bx, by, bw, bh = [parse_int(x, idx, 0, 320, "btn") for x in stmt[7:-1].split(",")[:4]]
+                bl, bc = stmt[7:-1].split(",")[4].strip().strip('"'), parse_color(stmt[7:-1].split(",")[5].strip().strip('"'), idx)
+                code += bytes([0xB8,0x00,0xA0,0x8E,0xC0,0xBF]) + (by*320+bx).to_bytes(2,"little") + bytes([0xB0,bc,0xBA]) + bh.to_bytes(2,"little") + bytes([0xB9]) + bw.to_bytes(2,"little") + bytes([0xF3,0xAA,0x81,0xC7]) + (320-bw).to_bytes(2,"little") + bytes([0x4A,0x75,0xF1])
+                code = emit_scaled_text(code, bl, bx+3, by+3, 15, 1, cur_base_addr)
+            elif stmt.startswith("box(") and stmt.endswith(")"):
+                if not in_vga:
+                    die(idx, "box() called before 'vga;'")
+                parts = stmt[4:-1].split(",")
+                if len(parts) != 5:
+                    die(idx, "box(x, y, w, h, color) requires 5 arguments")
+                sx, sy, sw, sh, sc = parts
+                x = parse_int(sx, idx, 0, 319, "x")
+                y = parse_int(sy, idx, 0, 199, "y")
+                w = parse_int(sw, idx, 1, 320 - x, "width")
+                h = parse_int(sh, idx, 1, 200 - y, "height")
+                c = parse_color(sc, idx)
+                c = parse_color(sc, idx)
+                start = (y * 320) + x
+                code += bytes([0xBF]) + start.to_bytes(2, "little")
+                code += bytes([0xB0, c, 0xBA]) + h.to_bytes(2, "little")
+                code += bytes([0xB9]) + w.to_bytes(2, "little")
+                code += bytes([0xF3, 0xAA, 0x81, 0xC7]) + (320 - w).to_bytes(2, "little")
+                code += bytes([0x4A, 0x75, 0xF1])
+
+            elif stmt == "beep":
+                code += bytes([0xB0, 0xB6, 0xE6, 0x43, 0xB8, 0xD4, 0x05, 0xE6, 0x42, 0x88, 0xE0, 0xE6, 0x42])
+                code += bytes([0xE4, 0x61, 0x0C, 0x03, 0xE6, 0x61, 0xB9, 0x02, 0x00, 0xBA, 0xF0, 0x49, 0xB4, 0x86, 0xCD, 0x15])
+                code += bytes([0xE4, 0x61, 0x24, 0xFC, 0xE6, 0x61])
+
+            elif stmt.startswith("tone(") and stmt.endswith(")"):
+                parts = stmt[5:-1].split(",")
+                if len(parts) != 2:
+                    die(idx, "tone(hz, ms) requires 2 arguments")
+                shz, sms = parts
+                hz = parse_int(shz, idx, 40, 10000, "hz")
+                ms = parse_int(sms, idx, 1, 5000, "ms")
+                div = 1193180 // hz
+                us = ms * 1000
+                cx, dx = (us >> 16) & 0xFFFF, us & 0xFFFF
+                code += bytes([0xB0, 0xB6, 0xE6, 0x43, 0xB8]) + div.to_bytes(2, "little")
+                code += bytes([0xE6, 0x42, 0x88, 0xE0, 0xE6, 0x42, 0xE4, 0x61, 0x0C, 0x03, 0xE6, 0x61])
+                code += bytes([0xB9]) + cx.to_bytes(2, "little") + bytes([0xBA]) + dx.to_bytes(2, "little")
+                code += bytes([0xB4, 0x86, 0xCD, 0x15, 0xE4, 0x61, 0x24, 0xFC, 0xE6, 0x61])
+
+            elif stmt.startswith("decode(") and stmt.endswith(")"):
+                parts = [x.strip().strip('"') for x in stmt[7:-1].split(",")]
+                if len(parts) != 5:
+                    die(idx, 'decode("type", "extensions", "directory", "line", "binary type") requires 5 arguments')
+                d_bit_type, d_exts, d_dir, d_line, d_bin_type = parts
+                if not os.path.exists(d_dir):
+                    die(idx, f"decode() directory/file not found: {d_dir}")
+
+                ext_list = [e.strip().lower() for e in d_exts.split(",") if e.strip()]
+                if not ext_list or "*" in ext_list:
+                    ext_list = ["*"]
+                else:
+                    ext_list = [e if e.startswith(".") else "." + e for e in ext_list]
+
+                matched_files = []
+                if os.path.isfile(d_dir):
+                    matched_files.append(d_dir)
+                else:
+                    for root_d, _, fnames in os.walk(d_dir):
+                        for fn in sorted(fnames):
+                            if "*" in ext_list or any(fn.lower().endswith(ex) for ex in ext_list):
+                                matched_files.append(os.path.join(root_d, fn))
+                        break
+
+                decoded_chunks = []
+                for mf in matched_files:
+                    raw_b = open(mf, "rb").read()
+                    # Select line(s) if text-oriented or line != "all"/"0"
+                    if d_line.lower() not in ("all", "0", "*"):
+                        lines_b = raw_b.splitlines()
+                        if "-" in d_line:
+                            a_s, b_s = d_line.split("-", 1)
+                            l_start = max(1, int(a_s)) - 1
+                            l_end = min(len(lines_b), int(b_s))
+                            sel_b = b"\n".join(lines_b[l_start:l_end])
+                        else:
+                            li = max(1, int(d_line)) - 1
+                            sel_b = lines_b[li] if li < len(lines_b) else b""
+                    else:
+                        sel_b = raw_b
+
+                    bt = d_bin_type.lower()
+                    bw = d_bit_type.lower()
+                    if bt in ("bin", "bits") or bw == "all":
+                        # Full bit-by-bit decode across 8/16/32/64-bit chunks
+                        bit_str = "".join(f"{b:08b}" for b in sel_b[:64])
+                        decoded_chunks.append(f"{os.path.basename(mf)}[{bw}]:{bit_str}")
+                    elif bt == "hex":
+                        step = 1 if bw == "8bit" else (2 if bw == "16bit" else (4 if bw == "32bit" else (8 if bw == "64bit" else 1)))
+                        vals = [sel_b[k:k+step].hex().upper() for k in range(0, min(len(sel_b), 64), step)]
+                        decoded_chunks.append(f"{os.path.basename(mf)}[{bw}]:" + " ".join(vals))
+                    elif bt in ("le16", "le32", "le64"):
+                        step = 2 if bt == "le16" else (4 if bt == "le32" else 8)
+                        vals = [str(int.from_bytes(sel_b[k:k+step].ljust(step, b"\x00"), "little")) for k in range(0, min(len(sel_b), 64), step)]
+                        decoded_chunks.append(f"{os.path.basename(mf)}[{bt}]:" + ",".join(vals))
+                    else:
+                        txt_out = sel_b[:80].decode("ascii", errors="replace").replace("\r", "").replace("\n", " ")
+                        decoded_chunks.append(f"{os.path.basename(mf)}:{txt_out}")
+
+                summary = (" | ".join(decoded_chunks) if decoded_chunks else f"[DECODE] No files matched {d_exts} in {d_dir}")[:120]
+                print(f"[hypc DECODE {d_bit_type}/{d_bin_type}] {summary}")
+                dmsg = (summary + "\r\n").encode("ascii", "replace") + b"\x00"
+                # Copy decoded bytes into RAM 0x0600 & print decoded output on screen
+                code += bytes([0xEB, len(dmsg)])
+                daddr = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code)
+                code += dmsg
+                code += bytes([0x31,0xC0,0x8E,0xD8,0x8E,0xC0,0xBE]) + daddr.to_bytes(2,"little") + bytes([0xBF,0x00,0x06,0xB9]) + len(dmsg).to_bytes(2,"little") + bytes([0xFC,0xF3,0xA4])
+                code += bytes([0xBE]) + daddr.to_bytes(2, "little")
+                code += bytes([0xB4, 0x0E, 0xB3, 0x0B, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7])
+
+            elif stmt.startswith("sign(") and stmt.endswith(")"):
+                parts = [x.strip().strip('"') for x in stmt[5:-1].split(",")]
+                if len(parts) != 3:
+                    die(idx, 'sign("label", "type", "hex format") requires 3 arguments')
+                s_lbl, s_type, s_hex = parts
+                hex_clean = s_hex.lower().replace("0x", "").replace(" ", "")
+                try:
+                    sig_bytes = bytes.fromhex(hex_clean if len(hex_clean) % 2 == 0 else "0" + hex_clean)
+                except ValueError:
+                    die(idx, f"Invalid hex format in sign(): {s_hex}")
+                fs_signs[s_lbl] = (s_type, sig_bytes)
+                hdr = sig_bytes + s_lbl.encode("ascii", "strict")[:12].ljust(12, b"\x00") + s_type.encode("ascii", "strict")[:8].ljust(8, b"\x00")
+                code += bytes([0xEB, len(hdr)]) + hdr
+
+            elif stmt.startswith("data(") and stmt.endswith(")"):
+                parts = [x.strip().strip('"') for x in stmt[5:-1].split(",")]
+                if len(parts) != 3:
+                    die(idx, 'data("type", "format", "signature connection") requires 3 arguments')
+                d_type, d_fmt, d_conn = parts
+                fs_data.append((d_type, d_fmt, d_conn))
+                rec = f"DATA:{d_type}:{d_fmt}->{d_conn}".encode("ascii", "strict") + b"\x00"
+                code += bytes([0xEB, len(rec)]) + rec
+
+            elif stmt.startswith("filesystem(") and stmt.endswith(")"):
+                fs_name = stmt[11:-1].strip().strip('"')
+                if not fs_name:
+                    die(idx, 'filesystem("type") requires a filesystem name or signature label')
+                active_fs = fs_name
+                fs_tag = f"FS={fs_name}".encode("ascii", "strict") + b"\x00"
+                code += bytes([0xEB, len(fs_tag)]) + fs_tag
+
+            elif stmt.startswith("format(") and stmt.endswith(")"):
+                fmt_fs = stmt[7:-1].strip().strip('"')
+                msg = f"[FS] Formatting volume as {fmt_fs}... OK\r\n".encode("ascii", "strict") + b"\x00"
+                code += bytes([0xEB, len(msg)])
+                maddr = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code)
+                code += msg
+                code += bytes([0xBE]) + maddr.to_bytes(2, "little")
+                code += bytes([0xB4, 0x0E, 0xB3, 0x0A, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7])
+
+            elif stmt.startswith("mount(") and stmt.endswith(")"):
+                mnt_lbl = stmt[6:-1].strip().strip('"')
+                msg = f"[FS] Mounted volume '{mnt_lbl}'\r\n".encode("ascii", "strict") + b"\x00"
+                code += bytes([0xEB, len(msg)])
+                maddr = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code)
+                code += msg
+                code += bytes([0xBE]) + maddr.to_bytes(2, "little")
+                code += bytes([0xB4, 0x0E, 0xB3, 0x0B, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7])
+
+            elif stmt == "diskinfo":
+                msg = b"[DISK] BIOS HDD 0x80 Ready (512B/sector)\r\n\x00"
+                code += bytes([0xEB, len(msg)])
+                maddr = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code)
+                code += msg
+                code += bytes([0xBE]) + maddr.to_bytes(2, "little")
+                code += bytes([0xB4, 0x0E, 0xB3, 0x0E, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7])
+
+            elif stmt.startswith("install(") and stmt.endswith(")"):
+                modes = [x.strip().strip('"').lower() for x in stmt[8:-1].split(",") if x.strip()]
+                if not modes or any(m not in ("auto", "manual") for m in modes):
+                    die(idx, 'install() expects "auto", "manual", or ("auto", "manual")')
+                install_mode = modes
+                fs_lbl = active_fs if active_fs else "HXAMFS"
+                if "auto" in modes and "manual" in modes:
+                    prompt_txt = f"Install {fs_lbl}: [A]uto or [M]anual? \r\n"
+                elif modes == ["auto"]:
+                    prompt_txt = f"Auto-installing {fs_lbl} to Disk 0x80... OK\r\n"
+                else:
+                    prompt_txt = f"Manual Install ({fs_lbl}): Press any key to write Disk 0x80...\r\n"
+                imsg = prompt_txt.encode("ascii", "strict") + b"\x00"
+                code += bytes([0xEB, len(imsg)])
+                iaddr = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code)
+                code += imsg
+                code += bytes([0xBE]) + iaddr.to_bytes(2, "little")
+                code += bytes([0xB4, 0x0E, 0xB3, 0x0E, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7])
+                if "manual" in modes:
+                    code += bytes([0x30, 0xE4, 0xCD, 0x16])
+                code += bytes([0x31, 0xC0, 0x8E, 0xC0, 0xBB, 0x00, 0x7C, 0xB4, 0x03, 0xB0, 0x01, 0xB5, 0x00, 0xB1, 0x01, 0xB6, 0x00, 0xB2, 0x80, 0xCD, 0x13])
+
+            elif stmt.startswith("wait(") and stmt.endswith(")"):
+                ms = parse_int(stmt[5:-1], idx, 1, 10000, "ms")
+                us = ms * 1000
+                cx, dx = (us >> 16) & 0xFFFF, us & 0xFFFF
+                code += bytes([0xB9]) + cx.to_bytes(2, "little") + bytes([0xBA]) + dx.to_bytes(2, "little")
+                code += bytes([0xB4, 0x86, 0xCD, 0x15])
+
+            elif stmt.startswith("text(") and stmt.endswith(")"):
+                if not in_vga:
+                    die(idx, "text() called before 'vga;'")
+                p1, c1, rest = stmt[5:-1].partition(",")
+                p2, c2, msg_raw = rest.partition(",")
+                if not c1 or not c2:
+                    die(idx, "text(row, col, \"Message\") requires 3 arguments")
+                row = parse_int(p1, idx, 0, 319, "row")
+                col = parse_int(p2, idx, 0, 319, "col")
+                m = msg_raw.strip()
+                if not (m.startswith('"') and m.endswith('"')):
+                    die(idx, "3rd argument of text() must be a quoted string")
+                msg = m[1:-1].encode("ascii", "strict") + b"\x00"
+                # Set cursor (AH=0x02, DH=row, DL=col) then print string
+                code += bytes([0xB4, 0x02, 0x30, 0xFF, 0xB6, row, 0xB2, col, 0xCD, 0x10])
+                code += bytes([0xEB, len(msg)])
+                addr = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code)
+                code += msg
+                code += bytes([0xBE]) + addr.to_bytes(2, "little")
+                code += bytes([0xB4, 0x0E, 0xB3, 0x0F, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7])
+
+            elif stmt.startswith("title(") and stmt.endswith(")"):
+                if not in_vga:
+                    die(idx, "title() called before 'vga;'")
+                parts = [x.strip() for x in stmt[6:-1].split(",")]
+                if len(parts) == 2:
+                    lbl_arg, fg_arg = parts
+                    raw_lbl = lbl_arg.strip('"')
+                    bg_c, def_fg, t_scale = 1, parse_color(fg_arg, idx), 1
+                elif len(parts) == 3:
+                    lbl_arg, bg_arg, fg_arg = parts
+                    raw_lbl = lbl_arg.strip('"')
+                    bg_c, def_fg, t_scale = parse_color(bg_arg, idx), parse_color(fg_arg, idx), 1
+                elif len(parts) == 4:
+                    lbl_arg, bg_arg, fg_arg, sz_arg = parts
+                    raw_lbl = lbl_arg.strip('"')
+                    bg_c, def_fg = parse_color(bg_arg, idx), parse_color(fg_arg, idx)
+                    t_scale = parse_int(sz_arg, idx, 1, 4, "size")
+                else:
+                    die(idx, 'title() expects 2, 3, or 4 arguments')
+
+                segs, cur_c, buf, j = [], def_fg, "", 0
+                while j < len(raw_lbl):
+                    if raw_lbl[j] == "{" and "}" in raw_lbl[j:]:
+                        if buf:
+                            segs.append((buf, cur_c))
+                            buf = ""
+                        close_i = raw_lbl.index("}", j)
+                        cur_c = parse_color(raw_lbl[j+1:close_i].strip(), idx)
+                        j = close_i + 1
+                    else:
+                        buf += raw_lbl[j]
+                        j += 1
+                if buf:
+                    segs.append((buf, cur_c))
+
+                bar_h = 8 * t_scale + 6
+                code += bytes([0xFC, 0xB8, 0x00, 0xA0, 0x8E, 0xC0, 0x31, 0xFF, 0xB0, bg_c, 0xB9]) + (320 * bar_h).to_bytes(2, "little") + bytes([0xF3, 0xAA])
+                cur_x = 6
+                for seg_txt, seg_col in segs:
+                    max_chars = max(0, (316 - cur_x) // (8 * t_scale))
+                    if max_chars <= 0:
+                        break
+                    chunk = seg_txt[:max_chars]
+                    code = emit_scaled_text(code, chunk, cur_x, 3, seg_col, t_scale, cur_base_addr)
+                    cur_x += len(chunk) * 8 * t_scale
+                code += bytes([0x31, 0xC0, 0x8E, 0xD8, 0xB8, 0x00, 0xA0, 0x8E, 0xC0])
+            elif stmt.startswith("bigtext(") and stmt.endswith(")"):
+                if not in_vga: die(idx, "bigtext() called before vga;")
+                p1, _, r1 = stmt[8:-1].partition(",")
+                p2, _, r2 = r1.partition(",")
+                p3, _, r3 = r2.partition(",")
+                p_col, _, p_sc = r3.partition(",")
+                bx = parse_int(p1, idx, 0, 312, "x")
+                by = parse_int(p2, idx, 0, 192, "y")
+                btxt = p3.strip().strip('"')
+                fg = parse_color(p_col, idx)
+                sc = parse_int(p_sc, idx, 1, 4, "scale")
+                code += bytes([0xB8, 0x00, 0xA0, 0x8E, 0xC0]); code = emit_scaled_text(code, btxt, bx, by, fg, sc, cur_base_addr)
+
+            elif stmt.startswith("mousedesign(") and stmt.endswith(")"):
+                parts = stmt[12:-1].split(",")
+                if len(parts) != 3:
+                    die(idx, "mousedesign(x, y, color) requires 3 arguments")
+                sx, sy, sc = parts
+                c = parse_color(sc, idx)
+
+            elif stmt == "mousecursor":
+                if not in_vga:
+                    die(idx, "mousecursor; called before 'vga;'")
+                mx, my, mc = mouse_cfg
+                # 1. Initialize PS/2 Mouse via BIOS int 0x15 (AX=0xC205 reset, AX=0xC200 enable)
+                code += bytes([0xB8, 0x05, 0xC2, 0xB7, 0x03, 0xCD, 0x15])
+                code += bytes([0xB8, 0x00, 0xC2, 0xB7, 0x01, 0xCD, 0x15])
+                # Fallback direct PS/2 controller init (Port 0x64: 0xA8 enable aux, 0xD4->0xF4 stream)
+                code += bytes([0xB0, 0xA8, 0xE6, 0x64, 0xB0, 0xD4, 0xE6, 0x64, 0xB0, 0xF4, 0xE6, 0x60])
+                # SI = Mouse X, DI = Mouse Y
+                code += bytes([0xBE]) + mx.to_bytes(2, "little")
+                code += bytes([0xBF]) + my.to_bytes(2, "little")
+
+                # === MAIN PS/2 MOUSE RENDER + POLL LOOP (loop_start) ===
+                loop_start = len(code)
+                # Compute BX = (DI * 320) + SI
+                code += bytes([0x69, 0xDF, 0x40, 0x01, 0x01, 0xF3])
+                # Save 8x8 background pixels onto stack (CX=8 rows, DX=8 cols)
+                code += bytes([0xB9, 0x08, 0x00])
+                # .save_r: push cx; mov cx, 8
+                code += bytes([0x51, 0xB9, 0x08, 0x00])
+                # .save_c: mov al, [es:bx]; push ax; inc bx; loop .save_c
+                code += bytes([0x26, 0x8A, 0x07, 0x50, 0x43, 0xE2, 0xF9])
+                # add bx, 312; pop cx; loop .save_r
+                code += bytes([0x81, 0xC3, 0x38, 0x01, 0x59, 0xE2, 0xEC])
+
+                # Draw crisp 8x8 diagonal arrow pointer in color mc (with black outline on tip)
+                code += bytes([0x69, 0xDF, 0x40, 0x01, 0x01, 0xF3])
+                arrow_offsets = [
+                    0, 320, 321, 640, 641, 642, 960, 961, 962, 963,
+                    1280, 1281, 1282, 1283, 1284, 1600, 1601, 1602,
+                    1920, 1923, 2244
+                ]
+                for off in arrow_offsets:
+                    code += bytes([0x26, 0xC6, 0x87]) + off.to_bytes(2, "little") + bytes([mc])
+
+                # Wait for 3-byte PS/2 mouse packet (Port 0x64 bit 0 & bit 5 = 0x21)
+                # .poll_b1: in al, 0x64; and al, 0x21; cmp al, 0x21; jne -8
+                code += bytes([0xE4, 0x64, 0x24, 0x21, 0x3C, 0x21, 0x75, 0xF8])
+                # in al, 0x60; mov ah, al (AH = status/buttons)
+                code += bytes([0xE4, 0x60, 0x88, 0xC4])
+                # .poll_b2: in al, 0x64; test al, 1; jz -4; in al, 0x60; mov cl, al (CL = dX)
+                code += bytes([0xE4, 0x64, 0xA8, 0x01, 0x74, 0xFA, 0xE4, 0x60, 0x88, 0xC1])
+                # .poll_b3: in al, 0x64; test al, 1; jz -4; in al, 0x60; mov ch, al (CH = dY)
+                code += bytes([0xE4, 0x64, 0xA8, 0x01, 0x74, 0xFA, 0xE4, 0x60, 0x88, 0xC5])
+
+                # Save packet (AX, CX) while restoring 8x8 background pixels
+                code += bytes([0x50, 0x51])
+                # Restore 8x8 pixels in reverse order from stack
+                code += bytes([0x69, 0xDF, 0x40, 0x01, 0x01, 0xF3, 0x81, 0xC3, 0xC7, 0x08]) # BX += 7*320 + 7 (2247)
+                code += bytes([0xBA, 0x08, 0x00])
+                # .rest_r: mov bp, 8
+                code += bytes([0xBD, 0x08, 0x00])
+                # .rest_c: pop ax; mov [es:bx], al; dec bx; dec bp; jnz -7
+                code += bytes([0x58, 0x26, 0x88, 0x07, 0x4B, 0x4D, 0x75, 0xF8])
+                # sub bx, 312; dec dx; jnz -18 (0xEE)
+                code += bytes([0x81, 0xEB, 0x38, 0x01, 0x4A, 0x75, 0xEC])
+                code += bytes([0x59, 0x58])
+
+                # Apply signed dX (CL) -> SI (clamped 0..311)
+                code += bytes([0x88, 0xC8, 0x98, 0x01, 0xC6]) # mov al, cl; cbw; add si, ax
+                code += bytes([0x83, 0xFE, 0x00, 0x7D, 0x02, 0x31, 0xF6]) # jge +2; xor si, si
+                code += bytes([0x81, 0xFE, 0x37, 0x01, 0x7E, 0x04, 0xBE, 0x37, 0x01]) # cmp si, 311; jle +4; mov si, 311
+
+                # Apply signed dY (CH, inverted Y) -> DI (clamped 0..191)
+                code += bytes([0x88, 0xE8, 0x98, 0x29, 0xC7]) # mov al, ch; cbw; sub di, ax
+                code += bytes([0x83, 0xFF, 0x00, 0x7D, 0x02, 0x31, 0xFF]) # jge +2; xor di, di
+                code += bytes([0x81, 0xFF, 0xBF, 0x00, 0x7E, 0x04, 0xBF, 0xBF, 0x00]) # cmp di, 191; jle +4; mov di, 191
+
+                # Left-click check (AH bit 0) -> quick click chirp
+                code += bytes([0xF6, 0xC4, 0x01, 0x74, 0x0F])
+                code += bytes([0xE4, 0x61, 0x0C, 0x03, 0xE6, 0x61, 0xB9, 0x00, 0x20, 0xE2, 0xFE, 0x24, 0xFC, 0xE6, 0x61])
+
+                # Jump back to loop_start
+                rel = loop_start - (len(code) + 2)
+                code += bytes([0xEB]) + (rel & 0xFF).to_bytes(1, "little")
+
+            elif stmt == "desktop":
+                if not in_vga:
+                    die(idx, "desktop; called before 'vga;'")
+                # Interactive Arrow-Key / WASD Desktop Cursor (SI=X=160, DI=Y=100) + Click Sound
+                # mov si, 160; mov di, 100
+                code += bytes([0xBE, 0xA0, 0x00, 0xBF, 0x64, 0x00])
+                # Loop start (offset 0): Read old pixel -> Draw white cursor -> Wait key -> Restore pixel -> Move
+                # imul bx, di, 320; add bx, si; mov al, [es:bx]; push ax; mov byte [es:bx], 15
+                code += bytes([0x69, 0xDF, 0x40, 0x01, 0x01, 0xF3, 0x26, 0x8A, 0x07, 0x50, 0x26, 0xC6, 0x07, 0x0F])
+                # xor ah, ah; int 0x16; pop dx; mov [es:bx], dl
+                kloop = len(code); kloop = len(code); code += bytes([0x30, 0xE4, 0xCD, 0x16, 0x5A, 0x26, 0x88, 0x17])
+                # Check WASD / Arrows: W(0x11)/Up(0x48), S(0x1F)/Down(0x50), A(0x1E)/Left(0x4B), D(0x20)/Right(0x4D)
+                code += bytes([0x80, 0xFC, 0x48, 0x74, 0x1E, 0x80, 0xFC, 0x50, 0x74, 0x22])
+                code += bytes([0x80, 0xFC, 0x4B, 0x74, 0x26, 0x80, 0xFC, 0x4D, 0x74, 0x2A])
+                # Space (0x39) -> Click Chirp!
+                code += bytes([0x80, 0xFC, 0x39, 0x75, 0x2C])
+                code += bytes([0xE4, 0x61, 0x0C, 0x03, 0xE6, 0x61, 0xB9, 0x00, 0x40, 0xE2, 0xFE, 0x24, 0xFC, 0xE6, 0x61, 0xEB, 0x1B])
+                # Up: cmp di, 4; jle +27; sub di, 4; jmp +22
+                code += bytes([0x83, 0xFF, 0x04, 0x7E, 0x16, 0x83, 0xEF, 0x04, 0xEB, 0x11])
+                # Down: cmp di, 195; jge +16; add di, 4; jmp +11
+                code += bytes([0x81, 0xFF, 0xC3, 0x00, 0x7D, 0x0B, 0x83, 0xC7, 0x04, 0xEB, 0x06])
+                # Left: cmp si, 4; jle +5; sub si, 4; jmp +4
+                code += bytes([0x83, 0xFE, 0x04, 0x7E, 0x05, 0x83, 0xEE, 0x04, 0xEB, 0x06])
+                # Right: cmp si, 315; jge 0; add si, 4
+                code += bytes([0x81, 0xFE, 0x3B, 0x01, 0x7D, 0x03, 0x83, 0xC6, 0x04])
+                # Jump back to loop start (-88 bytes = 0xA8)
+                code += bytes([0xEB, 0xA8])
+
+            elif stmt.startswith("shell(") and stmt.endswith(")"):
+                sp = [x.strip() for x in stmt[6:-1].split(",")]
+                if len(sp) >= 5:
+                    sr, sc, spr, _, scol = sp[:5]
+                    shell_cfg = (parse_int(sr, idx, 0, 24, "r"), parse_int(sc, idx, 0, 39, "c"), spr.strip('"'), parse_color(scol, idx))
+                if not in_vga:
+                    die(idx, "shell() called before 'vga;'")
+                parts = [x.strip() for x in stmt[6:-1].split(",")]
+                if len(parts) != 5:
+                    die(idx, "shell(row, col, \"label\", \"type\", \"color\") needs 5 args")
+                srow, scol_i, lbl, stype, scol = [x.strip('"') for x in parts]
+                row = parse_int(srow, idx, 0, 319, "row")
+                col = parse_int(scol_i, idx, 0, 319, "col")
+                fg = parse_color(scol, idx)
+                shell_prompt = lbl + " "
+                msg = shell_prompt.encode("ascii", "strict") + b"\x00"
+                code += bytes([0xB4, 0x02, 0x30, 0xFF, 0xB6, row, 0xB2, col, 0xCD, 0x10])
+                code += bytes([0xEB, len(msg)])
+                addr = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code)
+                code += msg
+                code += bytes([0xBE]) + addr.to_bytes(2, "little")
+                code += bytes([0xB4, 0x0E, 0xB3, fg, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7])
+
+            elif stmt.startswith("enter(") and stmt.endswith(")"):
+                enter_fn = stmt[6:-1].strip().strip('"')
+
+            elif stmt == "keyboard":
+                # Reset ES=0x0000, DS=0x0000, DI=0x7E00 line buffer!
+                code += bytes([0xFC, 0x31, 0xC0, 0x8E, 0xD8, 0x8E, 0xC0, 0xBF, 0x00, 0x7E])
+                kloop = len(code)
+                code += bytes([0x30, 0xE4, 0xCD, 0x16])
+                # Check key("0x..", "cmd", "out") bindings
+                for k_hex, k_cmd, k_out in key_binds:
+                    code += bytes([0x3C, k_hex, 0x75, 0x00])
+                    jne_k = len(code) - 1
+                    if k_cmd == "cls":
+                        code += bytes([0xB8, 0x13, 0x00, 0xCD, 0x10])
+                    elif k_cmd == "reboot":
+                        code += bytes([0xCD, 0x19])
+                    if k_out:
+                        km = (k_out + "\r\n").encode("ascii", "strict") + b"\x00"
+                        code += bytes([0xEB, len(km)])
+                        ka = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code)
+                        code += km
+                        code += bytes([0xBE]) + ka.to_bytes(2, "little")
+                        code += bytes([0xB4, 0x0E, 0xB3, 0x0F, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7])
+                    code += bytes([0x31, 0xC0, 0x8E, 0xD8, 0x8E, 0xC0, 0xBF, 0x00, 0x7E, 0xE9]) + (kloop - (len(code) + 3)).to_bytes(2, "little", signed=True)
+                    code[jne_k] = (len(code) - (jne_k + 1)) & 0xFF
+
+                # cmp al, 13; je .enter
+                code += bytes([0x3C, 0x0D, 0x74, 0x00])
+                je_enter = len(code) - 1
+                # cmp al, 8; je .bs
+                code += bytes([0x3C, 0x08, 0x74, 0x00])
+                je_bs = len(code) - 1
+                # Normal char: store in [0x0000:0x7E00+], echo via BIOS int 0x10
+                code += bytes([0xAA, 0xB4, 0x0E, 0xB3, 0x0F, 0xCD, 0x10])
+                code += bytes([0xE9]) + (kloop - (len(code) + 3)).to_bytes(2, "little", signed=True)
+                # .bs:
+                bs_pos = len(code)
+                code[je_bs] = (bs_pos - (je_bs + 1)) & 0xFF
+                code += bytes([0x81, 0xFF, 0x00, 0x7E, 0x76, 0x0F])
+                code += bytes([0x4F, 0xB4, 0x0E, 0xB0, 0x08, 0xCD, 0x10, 0xB0, 0x20, 0xCD, 0x10, 0xB0, 0x08, 0xCD, 0x10])
+                code += bytes([0xE9]) + (kloop - (len(code) + 3)).to_bytes(2, "little", signed=True)
+
+                # .enter: null-terminate buffer + print CR/LF newline
+                enter_pos = len(code)
+                code[je_enter] = (enter_pos - (je_enter + 1)) & 0xFF
+                code += bytes([0xC6, 0x05, 0x00, 0xB4, 0x0E, 0xB3, 0x0F, 0xB0, 0x0D, 0xCD, 0x10, 0xB0, 0x0A, 0xCD, 0x10])
+
+                def emit_cmd_body(cstmts):
+                    nonlocal code
+                    for cst in cstmts:
+                        if cst.startswith('"') and cst.endswith('"'):
+                            sm = (cst.strip('"') + "\r\n").encode("ascii", "strict") + b"\x00"
+                            code += bytes([0xEB, len(sm)])
+                            sa = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code)
+                            code += sm
+                            code += bytes([0xBE]) + sa.to_bytes(2, "little")
+                            code += bytes([0xB4, 0x0E, 0xB3, 0x0F, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7])
+                        elif cst.startswith("beep(") and cst.endswith(")"):
+                            bp = [x.strip() for x in cst[5:-1].split(",")]
+                            bp_f, bp_m = bp; bf, bms = parse_int(bp_f, idx, 20, 20000, "freq"), parse_int(bp_m, idx, 1, 60000, "ms")
+                            div = max(1, min(65535, 1193180 // bf))
+                            us = bms * 1000
+                            code += bytes([0xB0,0xB6,0xE6,0x43,0xB8]) + div.to_bytes(2,"little") + bytes([0xE6,0x42,0x88,0xE0,0xE6,0x42,0xE4,0x61,0x0C,0x03,0xE6,0x61,0xB4,0x86,0xB9]) + ((us>>16)&0xFFFF).to_bytes(2,"little") + bytes([0xBA]) + (us&0xFFFF).to_bytes(2,"little") + bytes([0xCD,0x15,0xE4,0x61,0x24,0xFC,0xE6,0x61])
+                        elif cst == "beep":
+                            code += bytes([0xB0,0xB6,0xE6,0x43,0xB8,0xD4,0x05,0xE6,0x42,0x88,0xE0,0xE6,0x42,0xE4,0x61,0x0C,0x03,0xE6,0x61,0xB9,0x02,0x00,0xBA,0xF0,0x49,0xB4,0x86,0xCD,0x15,0xE4,0x61,0x24,0xFC,0xE6,0x61])
+                        elif cst == "cls":
+                            code += bytes([0xB8,0x13,0x00,0xCD,0x10])
+                        elif cst == "reboot":
+                            code += bytes([0xCD,0x19])
+                        elif cst.startswith("text(") and cst.endswith(")"):
+                            tp = [x.strip() for x in cst[5:-1].split(",", 2)]
+                            if len(tp) == 3:
+                                tp_r, tp_c, tp_s = tp; tr, tc, tmsg = parse_int(tp_r, idx, 0, 24, "r"), parse_int(tp_c, idx, 0, 39, "c"), tp_s.strip('"')
+                                tm = tmsg.encode("ascii", "strict") + b"\x00"
+                                code += bytes([0xB4, 0x02, 0x30, 0xFF, 0xB6, tr, 0xB2, tc, 0xCD, 0x10, 0xEB, len(tm)])
+                                ta = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code)
+                                code += tm
+                                code += bytes([0xBE]) + ta.to_bytes(2, "little")
+                                code += bytes([0xB4, 0x0E, 0xB3, 0x0F, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7])
+                        elif cst.startswith("bigtext(") and cst.endswith(")"):
+                            p1, _, r1 = cst[8:-1].partition(","); p2, _, r2 = r1.partition(","); p3, _, r3 = r2.partition(","); pc, _, ps = r3.partition(",")
+                            code += bytes([0xB8,0x00,0xA0,0x8E,0xC0])
+                            code = emit_scaled_text(code, p3.strip().strip('"'), parse_int(p1,idx,0,312,"x"), parse_int(p2,idx,0,192,"y"), parse_color(pc,idx), parse_int(ps,idx,1,4,"scale"), cur_base_addr)
+                        elif cst.startswith("box(") and cst.endswith(")"):
+                            sx, sy, sw, sh, sc = cst[4:-1].split(",")
+                            x, y = parse_int(sx,idx,0,319,"x"), parse_int(sy,idx,0,199,"y")
+                            w, h = parse_int(sw,idx,1,320-x,"w"), parse_int(sh,idx,1,200-y,"h")
+                            c = parse_color(sc, idx)
+                            code += bytes([0xB8,0x00,0xA0,0x8E,0xC0,0xBF]) + ((y*320)+x).to_bytes(2,"little") + bytes([0xB0,c,0xBA]) + h.to_bytes(2,"little") + bytes([0xB9]) + w.to_bytes(2,"little") + bytes([0xF3,0xAA,0x81,0xC7]) + (320-w).to_bytes(2,"little") + bytes([0x4A,0x75,0xF4])
+
+                for cname, cstmts in cmds.items():
+                    cb = cname.encode("ascii") + b"\x00"
+                    code += bytes([0xEB, len(cb)])
+                    caddr = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code)
+                    code += cb
+                    code += bytes([0xBE, 0x00, 0x7E, 0xBB]) + caddr.to_bytes(2, "little")
+                    cmp_lp = len(code)
+                    # Case-insensitive compare!
+                    code += bytes([0xAC, 0x3C, 0x41, 0x72, 0x06, 0x3C, 0x5A, 0x77, 0x02, 0x0C, 0x20])
+                    code += bytes([0x8A, 0x27, 0x80, 0xFC, 0x41, 0x72, 0x07, 0x80, 0xFC, 0x5A, 0x77, 0x02, 0x80, 0xCC, 0x20])
+                    code += bytes([0x38, 0xE0, 0x75, 0x07, 0x84, 0xC0, 0x74, 0x05, 0x43, 0xEB, (cmp_lp - (len(code) + 2)) & 0xFF])
+                    code += bytes([0xE9, 0x00, 0x00])
+                    skip_pos = len(code) - 2
+                    act_start = len(code)
+                    emit_cmd_body(cstmts)
+                    code[skip_pos:skip_pos+2] = (len(code) - act_start).to_bytes(2, "little")
+
+                # Execute enter("function"); handler if defined!
+                if enter_fn and enter_fn in cmds:
+                    emit_cmd_body(cmds[enter_fn])
+
+                # Move cursor to shell column & reprint full colored shell prompt (e.g. VIMOS1> )!
+                _, s_col, s_lbl, s_fg = shell_cfg
+                sp_bytes = (s_lbl + " ").encode("ascii", "strict") + b"\x00"
+                code += bytes([0xB4, 0x03, 0x30, 0xFF, 0xCD, 0x10, 0xB2, s_col, 0xB4, 0x02, 0xCD, 0x10])
+                code += bytes([0xEB, len(sp_bytes)])
+                sp_addr = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code)
+                code += sp_bytes
+                code += bytes([0xBE]) + sp_addr.to_bytes(2, "little")
+                code += bytes([0xB4, 0x0E, 0xB3, s_fg, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7])
+                code += bytes([0x31, 0xC0, 0x8E, 0xD8, 0x8E, 0xC0, 0xBF, 0x00, 0x7E, 0xE9]) + (kloop - (len(code) + 3)).to_bytes(2, "little", signed=True)
+
+            elif stmt.startswith("key(") and stmt.endswith(")"):
+                parts = [x.strip().strip('"') for x in stmt[4:-1].split(",")]
+                if len(parts) != 3:
+                    die(idx, "key(\"0x0D\", \"cmd\", \"output\") requires 3 arguments")
+                key_binds.append((parse_int(parts[0], idx, 0, 255, "key_hex"), parts[1], parts[2]))
+
+            elif stmt == "typewriter":
+                tloop = len(code)
+                code += bytes([0x30, 0xE4, 0xCD, 0x16]) # AH=scan, AL=ascii
+                code += bytes([0x3C, 0x1B, 0x74, 0x00]); j_esc = len(code) - 1
+                code += bytes([0x3C, 0x0D, 0x74, 0x00]); j_ent = len(code) - 1
+                code += bytes([0x3C, 0x08, 0x74, 0x00]); j_bs  = len(code) - 1
+                code += bytes([0x3C, 0x00, 0x74, 0x00]); j_arr = len(code) - 1
+                # Printable char
+                code += bytes([0xB4, 0x0E, 0xB3, 0x0F, 0xCD, 0x10])
+                code += bytes([0xEB, (tloop - (len(code) + 2)) & 0xFF])
+                # Enter
+                code[j_ent] = (len(code) - (j_ent + 1)) & 0xFF
+                code += bytes([0xB4, 0x0E, 0xB0, 0x0D, 0xCD, 0x10, 0xB0, 0x0A, 0xCD, 0x10])
+                code += bytes([0xEB, (tloop - (len(code) + 2)) & 0xFF])
+                # Backspace
+                code[j_bs] = (len(code) - (j_bs + 1)) & 0xFF
+                code += bytes([0xB4, 0x0E, 0xB0, 0x08, 0xCD, 0x10, 0xB0, 0x20, 0xCD, 0x10, 0xB0, 0x08, 0xCD, 0x10])
+                code += bytes([0xEB, (tloop - (len(code) + 2)) & 0xFF])
+                # Arrow keys (AH = 0x48 Up, 0x50 Down, 0x4B Left, 0x4D Right)
+                code[j_arr] = (len(code) - (j_arr + 1)) & 0xFF
+                code += bytes([0x50, 0xB4, 0x03, 0x30, 0xFF, 0xCD, 0x10, 0x58]) # get cursor DH,DL
+                code += bytes([0x80, 0xFC, 0x48, 0x75, 0x02, 0xFE, 0xCE]) # Up: dec dh
+                code += bytes([0x80, 0xFC, 0x50, 0x75, 0x02, 0xFE, 0xC6]) # Down: inc dh
+                code += bytes([0x80, 0xFC, 0x4B, 0x75, 0x02, 0xFE, 0xCA]) # Left: dec dl
+                code += bytes([0x80, 0xFC, 0x4D, 0x75, 0x02, 0xFE, 0xC2]) # Right: inc dl
+                code += bytes([0xB4, 0x02, 0x30, 0xFF, 0xCD, 0x10])       # set cursor
+                code += bytes([0xEB, (tloop - (len(code) + 2)) & 0xFF])
+                # ESC -> clear screen
+                code[j_esc] = (len(code) - (j_esc + 1)) & 0xFF
+                code += bytes([0xB8, 0x03, 0x00, 0xCD, 0x10])
+                code += bytes([0xEB, (tloop - (len(code) + 2)) & 0xFF])
+
+            elif stmt.startswith("connect(") and stmt.endswith(")"):
+                target_hc = stmt[8:-1].strip().strip('"')
+                t_path = target_hc if os.path.isfile(target_hc) else os.path.join(os.path.dirname(src_path) or ".", target_hc)
+                if not os.path.isfile(t_path):
+                    die(idx, f"connect() file not found: {target_hc}")
+                sub_bin, _ = compile_hc(t_path, headers, in_vga)
+                if is_boot:
+                    # Load sub_bin from disk sectors (starting LBA 1 / CHS 0,0,2) into 0x0000:0x8000 & jump to 0x8000
+                    secs = max(1, (len(sub_bin) + 511) // 512)
+                    padded = sub_bin + bytes((secs * 512) - len(sub_bin))
+                    connected_blobs += padded
+                    code += bytes([0x31,0xC0,0x8E,0xC0,0xBB,0x00,0x80,0xB4,0x02,0xB0,secs,0xB5,0x00,0xB1,0x02,0xB6,0x00,0xCD,0x13,0xEA,0x00,0x80,0x00,0x00])
+                else:
+                    # Inline-link sub_bin payload directly into kernel/app execution flow!
+                    payload = sub_bin[16:-4] if sub_bin.startswith(b"HCD\x01") else sub_bin
+                    code += payload
+
+            elif stmt.startswith("beep(") and stmt.endswith(")"):
+                parts = [x.strip() for x in stmt[5:-1].split(",")]
+                if len(parts) != 2:
+                    die(idx, "beep(freq, ms) requires 2 arguments")
+                freq = parse_int(parts[0], idx, 20, 20000, "freq")
+                ms = parse_int(parts[1], idx, 1, 60000, "ms")
+                div = max(1, min(65535, 1193180 // freq))
+                us = ms * 1000
+                hi_us, lo_us = (us >> 16) & 0xFFFF, us & 0xFFFF
+                # Program PIT ch2 (0x43/0x42), turn speaker on (0x61 |= 3), BIOS INT 15h wait, turn speaker off (0x61 &= 0xFC)
+                code += (
+                    bytes([0xB0, 0xB6, 0xE6, 0x43, 0xB8]) + div.to_bytes(2, "little") +
+                    bytes([0xE6, 0x42, 0x88, 0xE0, 0xE6, 0x42, 0xE4, 0x61, 0x0C, 0x03, 0xE6, 0x61]) +
+                    bytes([0xB4, 0x86, 0xB9]) + hi_us.to_bytes(2, "little") +
+                    bytes([0xBA]) + lo_us.to_bytes(2, "little") +
+                    bytes([0xCD, 0x15, 0xE4, 0x61, 0x24, 0xFC, 0xE6, 0x61])
+                )
+
+            elif stmt == "wait_key":
+                kloop = len(code); kloop = len(code); code += bytes([0x30, 0xE4, 0xCD, 0x16])
+                for khex, kcmd, kout in key_binds:
+                    out_b = (kout + "\r\n").encode("ascii", "strict") + b"\x00"
+                    code += bytes([0x3C, khex, 0x74, 0x03, 0xE9, 0x00, 0x00])
+                    skip_k = len(code) - 2
+                    hit_s = len(code)
+                    code += bytes([0xE4,0x61,0x0C,0x03,0xE6,0x61,0xB9,0x00,0x20,0xE2,0xFE,0x24,0xFC,0xE6,0x61,0xEB,len(out_b)])
+                    oaddr = (base_addr if base_addr is not None else (0x7C00 if is_boot else 0x8000)) + len(code)
+                    code += out_b + bytes([0xBE]) + oaddr.to_bytes(2,"little") + bytes([0xB4,0x0E,0xB3,0x0E,0xAC,0x84,0xC0,0x74,0x04,0xCD,0x10,0xEB,0xF7])
+                    if kcmd == "cls": code += bytes([0xB8,0x13,0x00,0xCD,0x10])
+                    elif kcmd == "reboot": code += bytes([0xCD,0x19])
+                    elif kcmd == "beep": code += bytes([0xB0,0xB6,0xE6,0x43,0xB8,0xD4,0x05,0xE6,0x42,0x88,0xE0,0xE6,0x42,0xE4,0x61,0x0C,0x03,0xE6,0x61,0xB9,0x02,0x00,0xBA,0xF0,0x49,0xB4,0x86,0xCD,0x15,0xE4,0x61,0x24,0xFC,0xE6,0x61])
+                    code += bytes([0xBF,0x00,0x7E,0xE9]) + (kloop - (len(code)+3)).to_bytes(2,"little",signed=True)
+                    code[skip_k:skip_k+2] = (len(code) - hit_s).to_bytes(2,"little")
+
+            elif stmt == "halt":
+                code += bytes([0xFA, 0xF4, 0xEB, 0xFD])
+
+            else:
+                die(idx, f"Unknown HyperC statement: '{stmt}'")
+
+    if brace_depth != 0:
+        sys.exit("[hypc STRICT ERROR] Unclosed '{' in U0 Main")
+
+    code += bytes([0xFA, 0xF4, 0xEB, 0xFD])
+
+    if is_boot:
+        if boot_target:
+            k_path = boot_target if os.path.isfile(boot_target) else os.path.join(os.path.dirname(src_path) or ".", boot_target)
+            if not os.path.isfile(k_path):
+                sys.exit(f"[hypc STRICT ERROR] Bootloader target not found: {boot_target}")
+            k_bin, _ = compile_hc(k_path, [])
+            sectors = max(1, (len(k_bin) + 511) // 512)
+            # Load sectors starting at LBA 1 (CHS C=0,H=0,S=2) into 0x0000:0x8000 and jump to 0x8000
+            code = code[:-4] + bytes([0x31,0xC0,0x8E,0xC0,0xBB,0x00,0x80,0xB4,0x02,0xB0,sectors,0xB5,0x00,0xB1,0x02,0xB6,0x00,0xCD,0x13,0xEA,0x00,0x80,0x00,0x00])
+            if len(code) > 510:
+                sys.exit(f"[hypc STRICT ERROR] Bootloader overflow: {len(code)}/510 bytes")
+            boot_sec = code + bytes(510 - len(code)) + b"\x55\xAA"
+            pad_k = k_bin + bytes((sectors * 512) - len(k_bin))
+            return boot_sec + pad_k, True
+        if len(code) > 510:
+            sys.exit(f"[hypc STRICT ERROR] Bootloader overflow: {len(code)}/510 bytes")
+        return code + bytes(510 - len(code)) + b"\x55\xAA" + bytes(connected_blobs), True
+
+    hdr = b"HCD\x01" + (2).to_bytes(2, "little") + (16).to_bytes(2, "little") + (16 + len(code)).to_bytes(4, "little") + b"\x00\x00\x00\x00"
+    return hdr + code, False
+
+def main():
+    args = sys.argv[1:]
+    if not args:
+        sys.exit("Usage: hypc -c boot.hc [-link k.hc ...] [-T linker.ld] -o os.img [-o1 k.hcp ...] [--run]")
+    if args[0] == "--man":
+        pg = args[1] if len(args) > 1 else "all"
+        mdir = os.path.expanduser("~/HyperC/manual")
+        for i in range(1, 10):
+            if pg in ("all", str(i)) and os.path.isfile(f"{mdir}/0{i}.txt"):
+                print(open(f"{mdir}/0{i}.txt").read())
+        return
+
+    headers, sources, outputs, ld_script, run_qemu = [], [], {}, None, False
+    # Expand any .hcl (HyperC Linker) file passed directly or via -L / -T!
+    expanded_args = []
+    for tok in args:
+        if tok.endswith(".hcl") and os.path.isfile(tok):
+            for raw_l in open(tok):
+                ln = raw_l.split("//", 1)[0].split("#", 1)[0].strip()
+                if not ln:
+                    continue
+                if ln.startswith("header "):
+                    expanded_args += ["-xc", ln[7:].strip().strip('"')]
+                elif ln.startswith("boot "):
+                    expanded_args += ["-c", ln[5:].strip().strip('"')]
+                elif ln.startswith("link "):
+                    expanded_args += ["-link", ln[5:].strip().strip('"')]
+                elif ln.startswith("out") and "=" in ln:
+                    k_part, v_part = [x.strip() for x in ln.split("=", 1)]
+                    flag = "-o" if k_part in ("out", "out0") else f"-o{k_part[3:]}"
+                    expanded_args += [flag, v_part.strip('"')]
+                elif ln.startswith("image "):
+                    expanded_args += ["-img", ln[6:].strip().strip('"')]
+                elif ln.startswith("ld "):
+                    expanded_args += ["-T", ln[3:].strip().strip('"')]
+        elif tok not in ("-L",):
+            expanded_args.append(tok)
+    args = expanded_args
+
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "-xc" and i + 1 < len(args):
+            headers.append(args[i + 1]); i += 2
+        elif a in ("-c", "-link") and i + 1 < len(args):
+            sources.append(args[i + 1]); i += 2
+        elif a == "-T" and i + 1 < len(args):
+            ld_script = args[i + 1]; i += 2
+        elif a == "-img" and i + 1 < len(args):
+            outputs["img"] = args[i + 1]; i += 2
+        elif a == "-o" and i + 1 < len(args):
+            outputs[0] = args[i + 1]; i += 2
+        elif a.startswith("-o") and a[2:].isdigit() and i + 1 < len(args):
+            outputs[int(a[2:])] = args[i + 1]; i += 2
+        elif a == "--run":
+            run_qemu = True; i += 1
+        else:
+            sys.exit(f"[hypc STRICT ERROR] Unknown or incomplete flag: {a}")
+
+    if ld_script and not os.path.isfile(ld_script):
+        sys.exit(f"[hypc STRICT ERROR] Linker script not found: {ld_script}")
+
+    if not sources:
+        sys.exit("[hypc STRICT ERROR] Missing -c <source.hc>")
+
+    compiled = []
+    in_vga_chain = False
+    cur_base = 0x8000
+    for idx_s, src in enumerate(sources):
+        if not os.path.isfile(src):
+            sys.exit(f"[hypc STRICT ERROR] Source file not found: {src}")
+        use_base = None if idx_s == 0 else cur_base
+        b_data, b_flag = compile_hc(src, headers, in_vga_chain, use_base)
+        if "vga;" in open(src).read():
+            in_vga_chain = True
+        compiled.append((src, b_data, b_flag))
+        if idx_s > 0:
+            chunk = b_data[16:] if b_data.startswith(b"HCD\x01") else b_data
+            while chunk.endswith((b"\xF4\xEB\xFD", b"\xFA\xF4", b"\x00")):
+                if chunk.endswith(b"\xF4\xEB\xFD"): chunk = chunk[:-3]
+                elif chunk.endswith(b"\xFA\xF4"): chunk = chunk[:-2]
+                else: chunk = chunk[:-1]
+            cur_base += len(chunk)
+
+    first_src, b0, is_b0 = compiled[0]
+    if len(compiled) > 1:
+        chained_payload = bytearray()
+        for _, bd, _ in compiled[1:]:
+            chunk = bd[16:] if bd.startswith(b"HCD\x01") else bd
+            while chunk.endswith((b"\xF4\xEB\xFD", b"\xFA\xF4", b"\x00")):
+                if chunk.endswith(b"\xF4\xEB\xFD"): chunk = chunk[:-3]
+                elif chunk.endswith(b"\xFA\xF4"): chunk = chunk[:-2]
+                else: chunk = chunk[:-1]
+            chained_payload += chunk
+        if is_b0:
+            full_k = b"HCD\x01" + bytes(12) + bytes(chained_payload) + b"\xF4\xEB\xFD"
+            secs = max(1, (len(full_k) + 511) // 512)
+            padded_k = full_k + bytes((secs * 512) - len(full_k))
+            boot_sec = bytearray(b0[:512])
+            ldr = bytes([0xFA,0x31,0xC0,0x8E,0xD8,0x8E,0xC0,0x8E,0xD0,0xBC,0x00,0x7C,0xFB,0xBB,0x00,0x80,0xB4,0x02,0xB0,secs,0xB5,0x00,0xB1,0x02,0xB6,0x00,0xB2,0x80,0xCD,0x13,0x73,0x11,0xBB,0x00,0x80,0xB4,0x02,0xB0,secs,0xB5,0x00,0xB1,0x02,0x30,0xF6,0x30,0xD2,0xCD,0x13,0xEA,0x00,0x80,0x00,0x00])
+            cp = bytes(boot_sec[:510]).rstrip(b"\x00")
+            if cp.endswith(b"\xF4\xEB\xFD"):
+                cp = cp[:-3]
+            elif cp.endswith(b"\xF4\xEB\xFD"):
+                cp = cp[:-3]
+            elif cp.endswith(b"\xFA\xF4"):
+                cp = cp[:-2]
+            elif b"\xFA\xF4" in cp:
+                cp = cp[:cp.index(b"\xFA\xF4")]
+            if len(cp) + len(ldr) <= 510:
+                boot_sec = bytearray(cp + ldr + bytes(510 - len(cp) - len(ldr)) + b"\x55\xAA")
+            combined_img = bytes(boot_sec) + padded_k
+        else:
+            combined_img = b"HCD\x01" + bytes(12) + b0[16:-4] + bytes(chained_payload) + b"\xF4\xEB\xFD"
+    else:
+        combined_img = b0
+
+    if not outputs:
+        outputs[0] = os.path.splitext(first_src)[0] + ".hcp"
+
+    if "img" in outputs:
+        img_p = outputs.pop("img")
+        open(img_p, "wb").write(combined_img)
+        print(f"[hypc OK] Linked Image -> {img_p} ({len(combined_img)} bytes)")
+
+    for idx_o, out_path in sorted(outputs.items()):
+        if idx_o < len(compiled):
+            _, mod_bytes, _ = compiled[idx_o]
+            data_to_write = combined_img if (idx_o == 0 and len(compiled) > 1 and out_path.endswith(".img")) else mod_bytes
+            open(out_path, "wb").write(data_to_write)
+            print(f"[hypc OK] Output {idx_o} -> {out_path} ({len(data_to_write)} bytes)")
+        else:
+            sys.exit(f"[hypc STRICT ERROR] -o{idx_o} specified, but only {len(compiled)} input file(s) provided")
+
+    if run_qemu:
+        run_img = outputs.get(0, "/tmp/hypc_linked_boot.img")
+        open(run_img, "wb").write(combined_img)
+        os.system(f"qemu-system-i386 -drive format=raw,file={run_img} -audiodev pa,id=snd0 -machine pcspk-audiodev=snd0 2>/dev/null || qemu-system-i386 -drive format=raw,file={run_img}")
+
+if __name__ == "__main__":
+    main()

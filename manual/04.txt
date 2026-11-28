@@ -1,0 +1,15 @@
+================================================================
+[4/8] PS/2 MOUSE DRIVER & CUSTOM POINTER
+================================================================
+1. MOUSE CONFIGURATION & CURSOR LOOP:
+   vga;
+   mousedesign(x, y, color);   -> Set initial position & color
+   mousecursor;                -> Initialize PS/2 BIOS INT 15h
+                                  mouse packets & render cursor
+================================================================
+
+--- NEW CHAPTER: INTERACTIVE CURSOR & UI HIT-TESTING ---
+   Combine mousecursor; with window(), button(), and taskbar()
+   coordinates (320x200 screen space) to build interactive bare-metal
+   desktops with custom cursor colors and positions.
+================================================================

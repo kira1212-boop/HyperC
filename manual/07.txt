@@ -1,0 +1,20 @@
+================================================================
+[7/8] MULTI-HEADER SUPPORT (.hch) & REUSABLE LIBRARIES
+================================================================
+1. INCLUDE MULTIPLE .hch HEADERS VIA CLI:
+   hypc -xc palette.hch -xc ui.hch -xc audio.hch \
+        -c kernel.hc -o kernel.hcp --run
+   -> Every -xc flag loads reusable functions, color macros, and
+      constants in order before compiling your .hc source files.
+
+2. INCLUDE MULTIPLE HEADERS IN link.hcl:
+   header palette.hch
+   header ui.hch
+   header audio.hch
+================================================================
+
+--- NEW CHAPTER: HEADER INCLUDE SEARCH PATHS ---
+   In #sourceHYC files, #include <header.h> automatically searches
+   ~/HyperC/ recursively (with built-in fallback support for
+   hymn.h PC speaker routines).
+================================================================

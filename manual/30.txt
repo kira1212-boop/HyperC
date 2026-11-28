@@ -1,0 +1,16 @@
+================================================================
+[30/30] TWO-WAY HEXBOOT HANDSHAKE (hexboot & hexbootin)
+================================================================
+1. SENDER (boot.hc):
+   hexboot(0x6b65726e656c2e6863);
+   -> Writes the hex signature (e.g. "kernel.hc" in hex) to
+      RAM at 0x0000:0x06A0, loads sectors 2..17 to 0x8000, and
+      performs a far jump to 0x0000:0x8000.
+
+2. RECEIVER (kernel.hc or chained boot.hc):
+   hexbootin(0x6b65726e656c2e6863, "kernel");
+   hexbootin(0x000001, "boot");
+   -> Valid types: "boot" or "kernel".
+   -> Verifies [0x06A0] matches the exact hex signature before
+      allowing execution; halts with an error if mismatched.
+================================================================

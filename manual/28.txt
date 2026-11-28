@@ -1,0 +1,7 @@
+================================================================
+[28/29] CH.2 [9/10] SourceHYC HEADERS & #include
+================================================================
+Include headers with #include <hymn.h> or #include "my.h".
+Searches ~/HyperC/ recursively; built-in hymn.h provides
+PC speaker melody routines.
+================================================================

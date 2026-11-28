@@ -1,0 +1,7 @@
+================================================================
+[21/29] CH.2 [2/10] SourceHYC REGISTERS & SEGMENT SETUP
+================================================================
+16-bit Real Mode registers: AX, BX, CX, DX, SI, DI, BP, SP.
+Always initialize segments at entry:
+cli; xor ax, ax; mov ds, ax; mov es, ax; mov ss, ax; sti
+================================================================

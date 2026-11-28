@@ -1,0 +1,22 @@
+================================================================
+[8/8] COMPLETE MULTI-FILE OS & LINK.HCL QUICKSTART
+================================================================
+1. link.hcl:
+   boot boot.hc
+   link kernel.hc
+   link shell.hc
+   ld linker.ld
+   out0 = boot.hcp
+   out1 = kernel.hcp
+   out2 = shell.hcp
+   image os.img
+
+2. BUILD & BOOT:
+   hypc link.hcl --run
+================================================================
+
+--- NEW CHAPTER: HELLOWENA-OS MULTI-FILE TEMPLATE ---
+   Combine #bootloader + #kernel gradient/taskbar + shell.hc
+   via link.hcl for an instant bootable desktop + command shell:
+   hypc link.hcl --run
+================================================================

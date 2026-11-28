@@ -1,0 +1,8 @@
+Package: hyperc
+Version: 1.0.0
+Section: devel
+Priority: optional
+Architecture: all
+Depends: python3, qemu-system-x86
+Maintainer: HyperC Team <dev@hyperc.local>
+Description: HyperC Bare-Metal x86 Compiler, Linker & Manual (hypc + hxman)

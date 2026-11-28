@@ -1,0 +1,61 @@
+====================================================================
+        HYPER-C FOR KIDS! (BUILD YOUR OWN COMPUTER PROGRAMS)
+====================================================================
+
+WELCOME, CODER!
+HyperC lets you talk straight to the computer's brain with NO middleman!
+Every program you write turns into a real bootable mini-OS (.hcp).
+
+--------------------------------------------------------------------
+LEVEL 1: SAY HELLO TO THE WORLD!
+--------------------------------------------------------------------
+Create a file called hello.hc and type:
+
+  #bootloader
+
+  U0 Main {
+      cls;
+      "Hello, World! I made my own OS!";
+      beep;
+      halt;
+  }
+
+HOW TO RUN IT:
+  1. Compile it:  hypc -c hello.hc -o hello.hcp
+  2. Boot it:     qemu-system-x86_64 -drive format=raw,file=hello.hcp
+
+WHAT EACH WORD DOES:
+  #bootloader  = Tells the PC "Boot my program first!"
+  U0 Main { }  = Your main box where the action starts
+  cls;         = Wipes the screen clean
+  "Hello...";  = Prints your secret message on screen
+  beep;        = Makes the motherboard speaker chirp!
+  halt;        = Tells the CPU "Take a nap, we're done!"
+
+--------------------------------------------------------------------
+LEVEL 2: PAINTING PIXELS IN VGA MODE!
+--------------------------------------------------------------------
+Want to draw colorful dots on a 320x200 screen? Try this:
+
+  #bootloader
+
+  U0 Main {
+      vga;
+      pixel(160, 100, 14);
+      pixel(161, 100, 11);
+      pixel(160, 101, 12);
+      beep;
+      halt;
+  }
+
+SECRET COLOR CODES:
+  0 = Black      1 = Blue       2 = Green      3 = Cyan
+  4 = Red        5 = Purple     6 = Brown      9 = Bright Blue
+  10 = Neon Green 11 = Ice Cyan 12 = Coral Red 14 = Bright Gold
+  15 = Pure White
+
+--------------------------------------------------------------------
+CHALLENGE TIME!
+Can you change the numbers inside pixel(X, Y, COLOR) to draw a
+smiley face or a golden cross in the middle of the screen?
+====================================================================

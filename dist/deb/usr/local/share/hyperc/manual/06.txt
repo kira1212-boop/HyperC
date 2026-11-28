@@ -1,0 +1,36 @@
+================================================================
+[6/8] HYPER-C LINKER (.hcl), MULTI-FILE LINKING & OUTPUTS
+================================================================
+1. HYPER-C LINKER SCRIPT (link.hcl):
+   header theme.hch
+   header drivers.hch
+   boot boot.hc
+   link kernel.hc
+   link shell.hc
+   ld linker.ld
+   out0 = boot.hcp
+   out1 = kernel.hcp
+   out2 = shell.hcp
+   image os.img
+
+   Run entire project in one command:
+   hypc link.hcl --run
+
+2. DIRECT CLI MODULE LINKING & NUMBERED OUTPUTS:
+   hypc -c boot.hc -link kernel.hc -link shell.hc \
+        -T linker.ld -o boot.hcp -o1 kernel.hcp -o2 shell.hcp \
+        -img os.img --run
+================================================================
+
+--- NEW CHAPTER: MIXING #sourceHYC & #easyHYC IN link.hcl ---
+   Link raw assembly #sourceHYC engines alongside streamlined
+   #easyHYC shells inside a single link.hcl build script:
+   boot boot.hc
+   link engine_3d.hc
+   link shell_ui.hc
+   ld linker.ld
+   out0 = boot.hcp
+   out1 = engine_3d.hcp
+   out2 = shell_ui.hcp
+   image combined_os.img
+================================================================

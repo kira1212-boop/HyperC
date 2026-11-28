@@ -1,0 +1,39 @@
+================================================================
+[3/8] TIMING, PC SPEAKER AUDIO & HARDWARE CONTROL
+================================================================
+1. TIMING & DELAYS:
+   wait(ms);        -> BIOS INT 15h microsecond precision delay
+   cls;             -> Clear text screen (80x25 mode 03h)
+   halt;            -> Disable interrupts & halt CPU (cli; hlt)
+   reboot;          -> Cold BIOS reboot (jmp 0xFFFF:0x0000)
+
+2. PC SPEAKER SOUND:
+   beep(freq, ms);  -> Program PIT Channel 2 (port 0x42/0x61)
+                       to play square-wave tones (20..20000 Hz)
+================================================================
+
+--- NEW CHAPTER: HARDWARE I/O, MEMORY & SYSTEM TELEMETRY ---
+   outb(port, val);    -> Direct x86 I/O port byte write
+   inb(port);          -> Direct x86 I/O port byte read
+   poke(addr, val);    -> Direct physical RAM byte write
+   peek(addr);         -> Direct physical RAM byte read
+   a20;                -> Enable Fast A20 gate (port 0x92)
+   rtc;                -> Read & print CMOS RTC time (INT 1Ah)
+   sysinfo;            -> Print x86 Real-Mode & VGA status
+   memcheck;           -> Verify 640KB base conventional RAM
+   cpuinfo;            -> Print active CPU operating mode
+   beep_melody;        -> Play 4-note PIT speaker chime
+   shutdown;           -> APM BIOS power-off (INT 15h AX=5307h)
+   panic;              -> Kernel panic message & CPU halt
+================================================================
+
+--- NEW CHAPTER: BARE-METAL MATH ENGINE & RESULT PRINTER ---
+   math("type", "d1", "d2", "d3"); -> Bare-metal integer math
+      Supported types: "add", "sub", "mul", "div"
+      Stores 16-bit result directly at RAM address 0x0000:0x0680.
+   mathrprint;                     -> Prints the 16-bit result
+      stored at [0x0680] to the screen via BIOS INT 10h.
+   Example:
+      math("add", "120", "300", "80");
+      mathrprint;   // Prints 500
+================================================================

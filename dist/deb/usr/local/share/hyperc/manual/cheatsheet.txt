@@ -1,0 +1,61 @@
+========================================================================
+          HYPER-C DUAL CHEAT SHEET (PURE HYPC + LOW-LEVEL HC)
+========================================================================
+
+PART 1: PURE HYPER-C (Assembly-Free via 'hypc')
+------------------------------------------------------------------------
+Build & Run:
+  hypc -c app.hc -o app.hcp --run
+  hypc -xc library/tty.hch -c app.hc -o app.hcp --run
+
+Syntax & What Each Command Does:
+  #bootloader           -> Makes a standalone 512-byte bootable .hcp sector
+  U0 Main { ... }       -> Entry point where your program begins
+  cls;                  -> Clears the screen (80x25 color text mode)
+  "Hello, World!";      -> Prints text directly to the screen + newline
+  vga;                  -> Switches to 320x200 256-color VGA graphics mode
+  pixel(x, y, color);   -> Draws 1 pixel at X (0-319), Y (0-199), Color (0-15)
+  beep;                 -> Plays a hardware PC speaker chime
+  halt;                 -> Safely stops the CPU at the end of your program
+  // comment            -> Single-line note ignored by the compiler
+
+Pure HyperC Starter Template:
+  #bootloader
+  U0 Main {
+      cls;
+      "Hello from Pure HyperC!";
+      beep;
+      halt;
+  }
+
+------------------------------------------------------------------------
+PART 2: LOW-LEVEL BARE-METAL HYPER-C (Hardware Access via 'hc')
+------------------------------------------------------------------------
+Build & Run:
+  hc app.hc --run
+
+Data Types & Registers:
+  U0 / U8 / U16 / U32   -> Void, 8-bit byte, 16-bit word, 32-bit dword
+  AX (AH / AL)          -> Math & BIOS functions (AH=0x0E prints char in AL)
+  BX (BH / BL)          -> Base memory pointer & VGA color attribute
+  CX / DX               -> Loop counter (CX) & Hardware I/O ports (DX)
+  SI / DI               -> Source pointer (lodsb) & Dest pointer (stosb)
+  ES = 0xB800           -> Direct VGA 80x25 text buffer (2 bytes per cell)
+  ES = 0xA000           -> Direct VGA 320x200 pixel buffer ((Y * 320) + X)
+
+Hardware Ports & BIOS Interrupts:
+  int 0x10              -> Video BIOS (AX=0x0003 text, AX=0x0013 VGA, AH=0x0E print)
+  int 0x16              -> Keyboard BIOS (AH=0x00 wait for key, AH=0x01 check key)
+  int 0x13              -> Disk BIOS (AH=0x02 read sectors, AH=0x42 LBA read)
+  int 0x19              -> Warm-reboot the machine
+  in al, 0x60           -> Read raw PS/2 keyboard scancode (0x01=ESC, 0x39=SPACE)
+  out 0x42 / 0x61       -> Set PC speaker frequency divisor (1193180 / Hz) & gate
+
+------------------------------------------------------------------------
+PART 3: VGA 16-COLOR CODES (FOR BOTH MODES)
+------------------------------------------------------------------------
+  0 = Black      1 = Blue        2 = Green       3 = Cyan
+  4 = Red        5 = Magenta     6 = Brown       7 = Light Gray
+  8 = Dark Gray  9 = Bright Blue 10 = Neon Green 11 = Ice Cyan
+  12 = Coral Red 13 = Pink       14 = Bright Gold 15 = Pure White
+========================================================================

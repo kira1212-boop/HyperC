@@ -1,0 +1,7 @@
+================================================================
+[29/29] CH.2 [10/10] SourceHYC + EasyHYC LINKING (link.hcl)
+================================================================
+Combine #sourceHYC engines + #easyHYC shells in link.hcl:
+boot boot.hc | link engine.hc | link shell.hc | ld linker.ld
+out0 = boot.hcp | out1 = engine.hcp | image os.img
+================================================================

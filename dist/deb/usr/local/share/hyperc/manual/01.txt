@@ -1,0 +1,29 @@
+================================================================
+[1/9] HYPER-C LANGUAGE OVERVIEW, DIRECTIVES & ONE-LINE OS
+================================================================
+HyperC is a bare-metal x86 programming language inspired by HolyC
+that compiles straight into raw 16-bit machine code (.hcp/.img)
+with ZERO C, ZERO NASM, and ZERO assembly dependencies.
+
+1. ONE-LINE BOOTABLE OS SUPPORT:
+   #bootloader U0 Main { cls; typewriter; }
+
+2. COMPILER, LINKER & MANUAL CLI:
+   hypc -c app.hc -o app.hcp --run        -> Compile & boot QEMU
+   hypc link.hcl --run                    -> Build & boot .hcl project
+   hypc -xc a.hch -xc b.hch -c app.hc     -> Multi-header compile
+   hxman --man 1..9                       -> Read manual pages 1-9
+
+3. PROGRAM DIRECTIVES:
+   #bootloader              -> Standalone 512-byte boot sector
+   #bootloader [kernel.hc]  -> 512B bootloader -> loads kernel.hc
+   #kernel                  -> Marks file as a 16-bit OS kernel
+
+--- NEW CHAPTER: sourceHYC vs easyHYC (BOTH LOW-LEVEL) ---
+   #sourceHYC -> Raw Low-Level HyperC + Direct x86 Assembly
+                 Explicit registers (ax, bx, es:di), asm { },
+                 BIOS interrupts (int 0x10/0x13/0x16), and db/dw.
+   #easyHYC   -> Streamlined Low-Level Bare-Metal HyperC
+                 Direct 16-bit machine-code emission to 0x7C00 /
+                 0x8000 / 0xA000 VRAM, PIT ports & BIOS services.
+================================================================

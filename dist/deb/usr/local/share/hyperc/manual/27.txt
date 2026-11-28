@@ -1,0 +1,7 @@
+================================================================
+[27/29] CH.2 [8/10] SourceHYC DATA LABELS, STRINGS & BUFFERS
+================================================================
+Declare data outside U0 blocks:
+msg: db "Hello", 0 | nums: dw 100, 200 | buf: times 64 db 0
+Load pointer: mov si, msg (avoid ';' inside quoted strings).
+================================================================

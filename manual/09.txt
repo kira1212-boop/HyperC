@@ -1,0 +1,38 @@
+================================================================
+[9/9] FILESYSTEMS, SIGNATURES, DATA & OS INSTALLER
+================================================================
+1. FILESYSTEM SIGNATURE & DATA DEFINITIONS:
+   sign("HXAMFS", "HYPFS", "0x4858414D");
+     -> Registers volume label, filesystem type & hex magic bytes.
+   data("superblock", "raw512", "HXAMFS");
+     -> Binds structured data regions to a sign() signature.
+   filesystem("HXAMFS");
+     -> Selects active filesystem ("HXAMFS", "FAT12", "FAT16",
+        "FAT32", "REDSEA", "ISO9660", "EXT2", or custom label).
+
+2. STORAGE & DISK UTILITIES:
+   diskinfo;             -> Query & print BIOS drive 0x80 status
+   format("HXAMFS");     -> Format volume with active filesystem
+   mount("HXAMFS");      -> Mount volume label into runtime table
+
+3. BARE-METAL OS INSTALLER:
+   install("auto", "manual");
+     -> Prompts [A]uto or [M]anual install and writes system
+        sectors to primary disk (0x80) via BIOS INT 13h AH=0x03.
+================================================================
+
+4. UNIVERSAL MULTI-BIT FILE & BINARY DECODER:
+   decode("type", "extensions", "directory", "line", "binary type");
+     -> type:        "8bit", "16bit", "32bit", "64bit", "all"
+     -> extensions:  ".hcp,.img,.hc" or "*"
+     -> directory:   "." or "./vimos" or specific file path
+     -> line:        "1", "1-5", or "all"
+     -> binary type: "hex", "bin", "bits", "ascii", "le16", "le32", "le64"
+     -> Prints decoded output on screen & loads bytes into RAM 0x0600.
+================================================================
+
+--- NEW CHAPTER: MULTI-BIT DECODER & RAM BUFFER (0x0600) ---
+   decode("type", "extensions", "directory", "line", "binary type");
+   Decodes 8bit, 16bit, 32bit, 64bit, or all-bit streams from any
+   file extension, prints results, and loads bytes to 0x0000:0x0600.
+================================================================

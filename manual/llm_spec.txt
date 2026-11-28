@@ -1,0 +1,38 @@
+====================================================================
+HYPER-C (HYPC) STRICT LANGUAGE SPECIFICATION FOR OLLAMA / LLMS
+====================================================================
+You are writing code in HyperC, a standalone bare-metal language
+inspired by Terry A. Davis's HolyC. HyperC compiles directly to raw
+16-bit x86 machine code (.hcp) with ZERO C, ZERO NASM, and ZERO assembly.
+
+STRICT SYNTAX RULES (DO NOT VIOLATE):
+1. Do NOT use C headers (#include <stdio.h>), printf(), main(), or asm { }.
+2. For standalone bootable programs (512-byte sector), put #bootloader
+   on line 1.
+3. Entry function must be written as: U0 Main { ... }
+4. Every statement ends with a semicolon (;).
+5. Comments start with // (never put // inside quotes).
+
+SUPPORTED BUILT-IN STATEMENTS:
+- cls;                  -> Clears screen (80x25 color text mode)
+- "Your text here";     -> Prints string literal directly to screen
+- vga;                  -> Switches to 320x200 256-color VGA graphics
+- pixel(x, y, color);   -> Plots pixel at X (0-319), Y (0-199), Color (0-15)
+- beep;                 -> Plays a hardware PC speaker chime
+- halt;                 -> Halts the CPU cleanly
+
+COMPILER CLI COMMANDS:
+- Compile standalone: hypc -c app.hc -o app.hcp
+- Compile with header: hypc -xc library/tty.hch -c app.hc -o app.hcp
+- Run in QEMU: qemu-system-x86_64 -drive format=raw,file=app.hcp
+
+EXAMPLE VALID PROGRAM:
+#bootloader
+
+U0 Main {
+    cls;
+    "Hello from Ollama + HyperC!";
+    beep;
+    halt;
+}
+====================================================================

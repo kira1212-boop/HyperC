@@ -1,0 +1,26 @@
+================================================================
+[5/8] INTERACTIVE SHELLS, ENTER HOOKS & ASCII TYPEWRITER
+================================================================
+1. ASCII ARTIST CANVAS (Arrow Keys + ESC Clear):
+   typewriter;
+   -> Pure typing mode with NO '>' prompt, Up/Down/Left/Right
+      arrow cursor navigation, Backspace erase, and ESC clear.
+
+2. BARE-METAL SHELL, ENTER HANDLER & KEY BINDINGS:
+   shell(row, col, "HXAMOS>", "cmdline", "yellow");
+   cmd("help") {
+       bigtext(48, 128, "CONNECTED OS!", ltgreen, 2);
+   }
+   cmd("reboot") {
+       reboot;
+   }
+   enter("help");     -> Runs named cmd() block when Enter is pressed
+   key("0x1B", "cls", "Cleared!");
+   keyboard;
+================================================================
+
+--- NEW CHAPTER: INLINE SHELL COMMAND OPERATIONS ---
+   Inside cmd("name") { ... }, you can directly print strings
+   ("text";), trigger PC speaker tones (beep(freq, ms);), redraw
+   VGA gradients/taskbars, or reboot/halt the machine.
+================================================================

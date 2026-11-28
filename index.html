@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HyperC — Bare-Metal x86 Compiler & Linker</title>
+<style>
+  body {
+    margin: 0;
+    padding: 24px 12px;
+    background: #d8e1eb url('data:image/svg+xml;utf8,<svg xmlns="http://w3.org" width="4" height="4"><rect width="4" height="4" fill="%23d5dfe9"/><rect width="2" height="2" fill="%23dce5ef"/></svg>');
+    font-family: "Lucida Grande", Tahoma, Verdana, Arial, sans-serif;
+    font-size: 13px;
+    color: #222;
+  }
+  .page {
+    max-width: 820px;
+    margin: 0 auto;
+    background: #ffffff;
+    border: 1px solid #8a9bb0;
+    border-radius: 8px;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
+    overflow: hidden;
+  }
+  .header {
+    background: linear-gradient(to bottom, #4b8fe2 0%, #2467c2 50%, #1953a8 51%, #2669c7 100%);
+    padding: 18px 24px;
+    color: #fff;
+    border-bottom: 1px solid #133f82;
+    text-shadow: 0 -1px 1px rgba(0, 0, 0, 0.45);
+  }
+  .header h1 {
+    margin: 0;
+    font-size: 24px;
+    letter-spacing: -0.5px;
+  }
+  .header p {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: #dcebff;
+  }
+  .navbar {
+    background: linear-gradient(to bottom, #f7f9fc 0%, #dce3ec 100%);
+    border-bottom: 1px solid #aebbc9;
+    padding: 8px 20px;
+    display: flex;
+    gap: 16px;
+    font-weight: bold;
+    font-size: 12px;
+  }
+  .navbar a {
+    color: #1f4f8f;
+    text-decoration: none;
+  }
+  .navbar a:hover {
+    text-decoration: underline;
+  }
+  .content {
+    padding: 20px 24px;
+  }
+  .glossy-box {
+    background: linear-gradient(to bottom, #ffffff 0%, #f1f5fa 100%);
+    border: 1px solid #bcc8d6;
+    border-radius: 6px;
+    padding: 14px 16px;
+    margin-bottom: 18px;
+    box-shadow: inset 0 1px 0 #fff;
+  }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 15px;
+    color: #1c4a87;
+    border-bottom: 1px solid #d5dfe9;
+    padding-bottom: 5px;
+  }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .gel-btn {
+    display: inline-block;
+    padding: 7px 14px;
+    font-size: 12px;
+    font-weight: bold;
+    color: #fff;
+    text-decoration: none;
+    border-radius: 14px;
+    border: 1px solid #1b54a3;
+    background: linear-gradient(to bottom, #6cb0ff 0%, #2d76d9 50%, #1c5ec2 51%, #3884eb 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 1px 2px rgba(0,0,0,0.2);
+    text-shadow: 0 -1px 0 rgba(0,0,0,0.4);
+  }
+  .gel-btn:hover {
+    filter: brightness(1.06);
+  }
+  .gel-btn.gray {
+    color: #222;
+    border-color: #99a6b5;
+    background: linear-gradient(to bottom, #ffffff 0%, #e4eaf1 50%, #cfd8e3 51%, #e8eef5 100%);
+    text-shadow: 0 1px 0 #fff;
+  }
+  pre {
+    background: #1a222d;
+    color: #e6f0ff;
+    padding: 12px;
+    border-radius: 5px;
+    border: 1px solid #0e131a;
+    font-family: "Courier New", Consolas, monospace;
+    font-size: 12px;
+    overflow-x: auto;
+    margin: 8px 0 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  th {
+    text-align: left;
+    background: linear-gradient(to bottom, #eef3f8 0%, #d8e1ec 100%);
+    border: 1px solid #b8c4d2;
+    padding: 6px 8px;
+  }
+  td {
+    border: 1px solid #cfd8e3;
+    padding: 6px 8px;
+  }
+  .footer {
+    background: #eef2f7;
+    border-top: 1px solid #c5d0dd;
+    padding: 10px 24px;
+    font-size: 11px;
+    color: #556577;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <h1>HyperC v1.0</h1>
+    <p>Bare-Metal 16-Bit x86 Compiler, Linker &amp; Manual (hypc + hxman)</p>
+  </div>
+
+  <div class="navbar">
+    <a href="#downloads">Downloads</a>
+    <a href="#quickstart">Quickstart</a>
+    <a href="#modes">EasyHYC &amp; SourceHYC</a>
+    <a href="#manual">Manual (30 Pages)</a>
+  </div>
+
+  <div class="content">
+    <div class="glossy-box" id="downloads">
+      <h2>Download &amp; System PATH Installers</h2>
+      <p>Compiles HolyC-inspired <code>.hc</code> source directly to raw 512-byte boot sectors (<code>.hcp</code>) and disk images (<code>.img</code>). Run <code>hypc auto</code> anytime to pull updates.</p>
+      <div class="btn-row">
+        <a class="gel-btn" href="dist/hyperc_1.0.0_all.deb">Linux (.deb)</a>
+        <a class="gel-btn" href="dist/aur/PKGBUILD">Arch Linux (AUR)</a>
+        <a class="gel-btn" href="dist/win/hypc.exe">Windows (.exe + PATH)</a>
+        <a class="gel-btn gray" href="dist/mac/install_macos.sh">macOS (Installer)</a>
+      </div>
+    </div>
+
+    <div class="glossy-box" id="quickstart">
+      <h2>One-Line Bootable OS &amp; Linker</h2>
+      <p>Boot directly into QEMU without C toolchains or external linkers:</p>
+<pre>#bootloader
+U0 Main {
+    cls;
+    vga;
+    window(40, 30, 240, 140, "VISIOS 1.00", 12);
+    hexboot(0x6b65726e656c2e6863);
+}</pre>
+<pre>$ hypc -c boot.hc -o boot.hcp --run
+$ hypc link.hcl --run
+$ hypc auto</pre>
+    </div>
+
+    <div class="glossy-box" id="modes">
+      <h2>Language Modes &amp; Built-In Primitives</h2>
+      <table>
+        <tr>
+          <th>Directive / Command</th>
+          <th>Purpose</th>
+        </tr>
+        <tr>
+          <td><code>#easyHYC</code></td>
+          <td>Direct VGA Mode 13h, <code>window()</code>, <code>shell()</code>, <code>math()</code>, <code>memtest</code>, <code>hexboot</code></td>
+        </tr>
+        <tr>
+          <td><code>#sourceHYC</code></td>
+          <td>Raw 16-bit x86 <code>asm { }</code>, <code>0xB800</code>/<code>0xA000</code> VRAM, BIOS <code>INT 10h/13h/16h</code></td>
+        </tr>
+        <tr>
+          <td><code>link.hcl</code></td>
+          <td>Links <code>boot</code>, multiple <code>link</code> kernels, <code>.hch</code> headers &amp; <code>linker.ld</code> into <code>.img</code></td>
+        </tr>
+        <tr>
+          <td><code>hxman --man 1..30</code></td>
+          <td>Built-in 30-page CLI reference (<code>--ch 1</code> EasyHYC, <code>--ch 2</code> SourceHYC)</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="footer">
+    HyperC Bare-Metal Toolchain &bull; Zero C Runtime &bull; Runs on QEMU &amp; Real x86 Hardware
+  </div>
+</div>
+</body>
+</html>
