@@ -1,0 +1,61 @@
+hymn_idx: dw 0
+hymn_tmr: dw 0
+
+// TempleOS-inspired Sacred Hymn Melody (PIT Divisor values: 1193180 / Hz)
+// Notes: G4, B4, D5, G5, E5, D5, B4, C5, E5, G5, F#5, D5, B4, A4, G4
+hymn_notes: dw 3043, 2415, 2031, 1521, 1809, 2031, 2415, 2280, 1809, 1521, 1612, 2031, 2415, 2711, 3043, 0
+
+U0 UpdateHymn {
+    asm {
+        cmp word [hymn_tmr], 0
+        jg .tick_down
+
+        ; Load next note divisor from hymn_notes
+        mov bx, [hymn_idx]
+        shl bx, 1
+        mov ax, [hymn_notes + bx]
+        cmp ax, 0
+        jne .play_note
+
+        ; Loop back to start of hymn
+        mov word [hymn_idx], 0
+        mov ax, [hymn_notes]
+
+    .play_note:
+        ; Program PIT Channel 2 square wave frequency
+        push ax
+        mov al, 0xB6
+        out 0x43, al
+        pop ax
+        out 0x42, al
+        mov al, ah
+        out 0x42, al
+
+        ; Enable PC speaker gate (Port 0x61 bits 0 & 1)
+        in al, 0x61
+        or al, 0x03
+        out 0x61, al
+
+        inc word [hymn_idx]
+        mov word [hymn_tmr], 14     ; Hold each hymn note for 14 frames
+        jmp .hymn_done
+
+    .tick_down:
+        dec word [hymn_tmr]
+        cmp word [hymn_tmr], 2      ; Brief 2-frame staccato gap between notes
+        jg .hymn_done
+        in al, 0x61
+        and al, 0xFC
+        out 0x61, al
+
+    .hymn_done:
+    }
+}
+
+U0 StopHymn {
+    asm {
+        in al, 0x61
+        and al, 0xFC
+        out 0x61, al
+    }
+}

@@ -1,0 +1,14 @@
+ai_w1: dw 2
+ai_w2: dw 1
+
+U0 PerceptronPredict {
+    imul ax, [ai_w1];
+    imul bx, [ai_w2];
+    add ax, bx;
+    cmp ax, 0;
+    jg .yes;
+    xor al, al;
+    ret;
+.yes:
+    mov al, 1;
+}

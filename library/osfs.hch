@@ -1,0 +1,19 @@
+// Normalizes filename at [SI] to uppercase valid HyperX name (A-Z, 0-9, ., _)
+U0 FormatFileName {
+.lp:
+    lodsb;
+    cmp al, 0;
+    je .done;
+    cmp al, ' ';
+    jne .chk_low;
+    mov byte [si-1], '_';
+    jmp .lp;
+.chk_low:
+    cmp al, 'a';
+    jl .lp;
+    cmp al, 'z';
+    jg .lp;
+    sub byte [si-1], 32;
+    jmp .lp;
+.done:
+}

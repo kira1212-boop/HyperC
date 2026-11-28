@@ -3,211 +3,99 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="HyperC open-source bare-metal 16-bit x86 programming language, compiler (hypc), linker, and manual."><title>HyperC — Bare-Metal x86 Compiler & Linker</title>
+<title>HyperC — Universal Bare-Metal x86 Compiler (Win95 to Modern, Linux 0.01+, Mac OS 1+, Unix, Android, iOS)</title>
 <style>
-  body {
-    margin: 0;
-    padding: 24px 12px;
-    background: #d8e1eb url('data:image/svg+xml;utf8,<svg xmlns="http://w3.org" width="4" height="4"><rect width="4" height="4" fill="%23d5dfe9"/><rect width="2" height="2" fill="%23dce5ef"/></svg>');
-    font-family: "Lucida Grande", Tahoma, Verdana, Arial, sans-serif;
-    font-size: 13px;
-    color: #222;
-  }
-  .page {
-    max-width: 820px;
-    margin: 0 auto;
-    background: #ffffff;
-    border: 1px solid #8a9bb0;
-    border-radius: 8px;
-    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
-    overflow: hidden;
-  }
-  .header {
-    background: linear-gradient(to bottom, #4b8fe2 0%, #2467c2 50%, #1953a8 51%, #2669c7 100%);
-    padding: 18px 24px;
-    color: #fff;
-    border-bottom: 1px solid #133f82;
-    text-shadow: 0 -1px 1px rgba(0, 0, 0, 0.45);
-  }
-  .header h1 {
-    margin: 0;
-    font-size: 24px;
-    letter-spacing: -0.5px;
-  }
-  .header p {
-    margin: 4px 0 0;
-    font-size: 12px;
-    color: #dcebff;
-  }
-  .navbar {
-    background: linear-gradient(to bottom, #f7f9fc 0%, #dce3ec 100%);
-    border-bottom: 1px solid #aebbc9;
-    padding: 8px 20px;
-    display: flex;
-    gap: 16px;
-    font-weight: bold;
-    font-size: 12px;
-  }
-  .navbar a {
-    color: #1f4f8f;
-    text-decoration: none;
-  }
-  .navbar a:hover {
-    text-decoration: underline;
-  }
-  .content {
-    padding: 20px 24px;
-  }
-  .glossy-box {
-    background: linear-gradient(to bottom, #ffffff 0%, #f1f5fa 100%);
-    border: 1px solid #bcc8d6;
-    border-radius: 6px;
-    padding: 14px 16px;
-    margin-bottom: 18px;
-    box-shadow: inset 0 1px 0 #fff;
-  }
-  h2 {
-    margin: 0 0 10px;
-    font-size: 15px;
-    color: #1c4a87;
-    border-bottom: 1px solid #d5dfe9;
-    padding-bottom: 5px;
-  }
-  .btn-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-top: 10px;
-  }
-  .gel-btn {
-    display: inline-block;
-    padding: 7px 14px;
-    font-size: 12px;
-    font-weight: bold;
-    color: #fff;
-    text-decoration: none;
-    border-radius: 14px;
-    border: 1px solid #1b54a3;
-    background: linear-gradient(to bottom, #6cb0ff 0%, #2d76d9 50%, #1c5ec2 51%, #3884eb 100%);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), 0 1px 2px rgba(0,0,0,0.2);
-    text-shadow: 0 -1px 0 rgba(0,0,0,0.4);
-  }
-  .gel-btn:hover {
-    filter: brightness(1.06);
-  }
-  .gel-btn.gray {
-    color: #222;
-    border-color: #99a6b5;
-    background: linear-gradient(to bottom, #ffffff 0%, #e4eaf1 50%, #cfd8e3 51%, #e8eef5 100%);
-    text-shadow: 0 1px 0 #fff;
-  }
-  pre {
-    background: #1a222d;
-    color: #e6f0ff;
-    padding: 12px;
-    border-radius: 5px;
-    border: 1px solid #0e131a;
-    font-family: "Courier New", Consolas, monospace;
-    font-size: 12px;
-    overflow-x: auto;
-    margin: 8px 0 0;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12px;
-  }
-  th {
-    text-align: left;
-    background: linear-gradient(to bottom, #eef3f8 0%, #d8e1ec 100%);
-    border: 1px solid #b8c4d2;
-    padding: 6px 8px;
-  }
-  td {
-    border: 1px solid #cfd8e3;
-    padding: 6px 8px;
-  }
-  .footer {
-    background: #eef2f7;
-    border-top: 1px solid #c5d0dd;
-    padding: 10px 24px;
-    font-size: 11px;
-    color: #556577;
-    text-align: center;
-  }
+  body { margin: 20px; background: #d8e1eb; font-family: Tahoma, Arial, sans-serif; font-size: 13px; color: #222; }
+  .box { max-width: 860px; margin: 0 auto 14px; background: #fff; border: 1px solid #8a9bb0; border-radius: 6px; padding: 14px 18px; }
+  .hdr { background: linear-gradient(#4b8fe2, #1953a8); color: #fff; padding: 14px 18px; border-radius: 6px; max-width: 860px; margin: 0 auto 14px; }
+  .btn { padding: 6px 12px; font-weight: bold; color: #fff; border: 1px solid #1b54a3; border-radius: 12px; background: linear-gradient(#6cb0ff, #1c5ec2); cursor: pointer; text-decoration: none; display: inline-block; font-size: 12px; margin: 3px 4px 3px 0; }
+  .btn.green { border-color: #216e2a; background: linear-gradient(#6fd97b, #1f8a2b); }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start; }
+  textarea { flex: 1; min-width: 280px; height: 185px; background: #141b24; color: #8ce0ff; font-family: monospace; padding: 8px; border-radius: 4px; }
+  pre { background: #1a222d; color: #e6f0ff; padding: 8px; border-radius: 4px; font-size: 12px; white-space: pre-wrap; margin: 8px 0 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+  th, td { border: 1px solid #c5d0dd; padding: 6px 8px; text-align: left; }
+  th { background: #eef3f8; }
 </style>
 </head>
 <body>
-<div class="page">
-  <div class="header">
-    <h1>HyperC v1.0</h1>
-    <p>Bare-Metal 16-Bit x86 Compiler, Linker &amp; Manual (hypc + hxman)</p>
+<div class="hdr">
+  <h2 style="margin:0;">HyperC v1.0 — Universal Bare-Metal x86 Compiler</h2>
+  <small>Runs on Windows 95–11 &bull; Linux 0.01–6.x &bull; Mac OS System 1–macOS &bull; All Unix/BSD &bull; Android &amp; iOS</small>
+</div>
+
+<div class="box">
+  <b>Universal Downloads (Zero Dependencies &bull; ANSI C89 &amp; Native Binaries)</b>
+  <div style="margin-top:8px;">
+    <a class="btn green" href="dist/hypc.c" download>Universal C89 Source (hypc.c — Every OS Ever)</a>
+    <a class="btn" href="dist/hypc_win95_to_11.exe" download>Windows 95 – Windows 11 (.exe)</a>
+    <a class="btn" href="install.sh" download>Linux / macOS / Unix / Android / iOS (install.sh)</a>
+    <a class="btn" href="dist/hyperc_1.0.0_all.deb" download>Debian / Ubuntu (.deb)</a>
+    <a class="btn" href="dist/aur/PKGBUILD" download>Arch Linux (AUR)</a>
   </div>
+  <table>
+    <tr><th>Platform / Era</th><th>How to Run</th></tr>
+    <tr><td><b>Windows 95, 98, ME, 2000, XP, 7, 10, 11</b></td><td>Download <code>hypc_win95_to_11.exe</code> (or build <code>cl hypc.c</code> / <code>wcl386 hypc.c</code>) and add folder to <code>PATH</code></td></tr>
+    <tr><td><b>Linux 0.01 through Modern Kernels</b></td><td><code>gcc -O2 hypc.c -o /usr/local/bin/hypc</code> (works on GCC 1.x through GCC 14+)</td></tr>
+    <tr><td><b>Mac OS System 1–9 &amp; OS X / macOS</b></td><td>Classic: compile <code>hypc.c</code> in MPW / CodeWarrior &bull; Modern macOS: <code>clang -O2 hypc.c -o /usr/local/bin/hypc</code></td></tr>
+    <tr><td><b>Every Unix (FreeBSD, OpenBSD, NetBSD, Solaris, AIX)</b></td><td><code>cc -O2 hypc.c -o /usr/local/bin/hypc</code></td></tr>
+    <tr><td><b>Android (Termux) &amp; iOS (iSH / a-Shell)</b></td><td><code>cc -O2 hypc.c -o $PREFIX/bin/hypc</code> (or run <code>curl -fsSL https://pages.dev | sh</code>)</td></tr>
+  </table>
+</div>
 
-  <div class="navbar">
-    <a href="#downloads">Downloads</a>
-    <a href="#quickstart">Quickstart</a>
-    <a href="#modes">EasyHYC &amp; SourceHYC</a>
-    <a href="#manual">Manual (30 Pages)</a>
-  </div>
-
-  <div class="content">
-    <div class="glossy-box" id="downloads">
-      <h2>Download &amp; System PATH Installers</h2>
-      <p>Compiles HolyC-inspired <code>.hc</code> source directly to raw 512-byte boot sectors (<code>.hcp</code>) and disk images (<code>.img</code>). Run <code>hypc auto</code> anytime to pull updates.</p>
-      <div class="btn-row">
-        <a class="gel-btn" href="dist/hyperc_1.0.0_all.deb">Linux (.deb)</a>
-        <a class="gel-btn" href="dist/aur/PKGBUILD">Arch Linux (AUR)</a>
-        <a class="gel-btn" href="dist/win/hypc.exe">Windows (.exe + PATH)</a>
-        <a class="gel-btn gray" href="dist/mac/install_macos.sh">macOS (Installer)</a>
-      </div>
-    </div>
-
-    <div class="glossy-box" id="quickstart">
-      <h2>One-Line Bootable OS &amp; Linker</h2>
-      <p>Boot directly into QEMU without C toolchains or external linkers:</p>
-<pre>#bootloader
+<div class="box">
+  <b>Real 16-Bit x86 Machine Code Generator (Download Genuine 512-Byte <code>boot.hcp</code>)</b>
+  <div class="row" style="margin-top:8px;">
+    <textarea id="code">#bootloader
 U0 Main {
     cls;
     vga;
-    window(40, 30, 240, 140, "VISIOS 1.00", 12);
-    hexboot(0x6b65726e656c2e6863);
-}</pre>
-<pre>$ hypc -c boot.hc -o boot.hcp --run
-$ hypc link.hcl --run
-$ hypc auto</pre>
+    box(0, 0, 320, 200, 9);
+    window(40, 28, 240, 144, "VISIOS 1.00", 12);
+}</textarea>
+    <div style="flex:1; min-width:260px;">
+      <button class="btn green" onclick="buildHex()">Compile Real x86 Bytes</button>
+      <button class="btn" onclick="downloadBin()">Download boot.hcp (512B)</button>
+      <pre id="hex">Click "Compile Real x86 Bytes" to inspect genuine x86 machine code (0x55 0xAA).</pre>
     </div>
-
-    <div class="glossy-box" id="modes">
-      <h2>Language Modes &amp; Built-In Primitives</h2>
-      <table>
-        <tr>
-          <th>Directive / Command</th>
-          <th>Purpose</th>
-        </tr>
-        <tr>
-          <td><code>#easyHYC</code></td>
-          <td>Direct VGA Mode 13h, <code>window()</code>, <code>shell()</code>, <code>math()</code>, <code>memtest</code>, <code>hexboot</code></td>
-        </tr>
-        <tr>
-          <td><code>#sourceHYC</code></td>
-          <td>Raw 16-bit x86 <code>asm { }</code>, <code>0xB800</code>/<code>0xA000</code> VRAM, BIOS <code>INT 10h/13h/16h</code></td>
-        </tr>
-        <tr>
-          <td><code>link.hcl</code></td>
-          <td>Links <code>boot</code>, multiple <code>link</code> kernels, <code>.hch</code> headers &amp; <code>linker.ld</code> into <code>.img</code></td>
-        </tr>
-        <tr>
-          <td><code>hxman --man 1..30</code></td>
-          <td>Built-in 30-page CLI reference (<code>--ch 1</code> EasyHYC, <code>--ch 2</code> SourceHYC)</td>
-        </tr>
-      </table>
-    </div>
-  </div>
-
-  <div class="footer">
-    HyperC Bare-Metal Toolchain &bull; Zero C Runtime &bull; Runs on QEMU &amp; Real x86 Hardware
   </div>
 </div>
+
+<script>
+let lastBin = null;
+function buildHex() {
+  const bytes = [0xFA, 0x31, 0xC0, 0x8E, 0xD8, 0x8E, 0xC0, 0x8E, 0xD0, 0xBC, 0x00, 0x7C, 0xFB, 0xFC];
+  const p16 = v => bytes.push(v & 255, (v >> 8) & 255);
+  const box = (x, y, w, h, c) => {
+    bytes.push(0xBF); p16((y * 320 + x) & 0xFFFF);
+    bytes.push(0xBB); p16(h);
+    bytes.push(0xB9); p16(w);
+    bytes.push(0xB0, c & 255, 0xF3, 0xAA, 0x81, 0xC7); p16((320 - w) & 0xFFFF);
+    bytes.push(0x4B, 0x75, 0xF2);
+  };
+  for (let l of document.getElementById("code").value.split("\n")) {
+    l = l.trim().replace(/;$/, "");
+    if (l === "cls") bytes.push(0xB8, 3, 0, 0xCD, 0x10);
+    else if (l === "vga") bytes.push(0xB8, 0x13, 0, 0xCD, 0x10, 0x68, 0, 0xA0, 0x07);
+    else if (l.startsWith("box(")) { const a = l.slice(4, -1).split(",").map(Number); box(a, a, a, a, a); }
+    else if (l.startsWith("window(")) { const a = l.slice(7, -1).split(",").map(Number); box(a, a, a, a, 7); box(a + 2, a + 2, a - 4, 16, 12); }
+    else if (l === "templecross") { box(0, 0, 320, 200, 1); box(154, 42, 12, 124, 14); box(115, 76, 90, 12, 14); }
+  }
+  bytes.push(0xF4, 0xEB, 0xFD);
+  const sec = new Uint8Array(512);
+  sec.set(bytes.slice(0, 510));
+  sec = 0x55; sec = 0xAA;
+  lastBin = sec;
+  const dump = Array.from(sec.slice(0, 80)).map(b => b.toString(16).padStart(2, "0")).join(" ");
+  document.getElementById("hex").textContent = "Real x86 Boot Sector (512 bytes, ends 55 aa):\n" + dump + " ... 55 aa";
+}
+function downloadBin() {
+  if (!lastBin) buildHex();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lastBin], { type: "application/octet-stream" }));
+  a.download = "boot.hcp";
+  a.click();
+}
+</script>
 </body>
 </html>

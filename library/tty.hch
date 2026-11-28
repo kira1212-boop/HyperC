@@ -1,0 +1,67 @@
+U0 RetroInit {
+    mov ax, 0x0003;
+    int 0x10;
+    mov ax, 0x0600;
+    mov bh, 0x1F;
+    xor cx, cx;
+    mov dx, 0x184F;
+    int 0x10;
+    mov ah, 0x02;
+    xor bh, bh;
+    xor dx, dx;
+    int 0x10;
+}
+
+U0 PutChar {
+    mov ah, 0x0E;
+    mov bl, 0x1E;
+    int 0x10;
+}
+
+U0 PrintStr {
+.next:
+    lodsb;
+    cmp al, 0;
+    je .done;
+    mov ah, 0x0E;
+    mov bl, 0x1B;
+    int 0x10;
+    jmp .next;
+.done:
+}
+
+U0 ReadLine {
+    mov di, 0x8E00;
+    xor cx, cx;
+.rk:
+    xor ah, ah;
+    int 0x16;
+    cmp al, 13;
+    je .done;
+    cmp al, 8;
+    je .bk;
+    cmp cx, 30;
+    jge .rk;
+    stosb;
+    inc cx;
+    call PutChar;
+    jmp .rk;
+.bk:
+    cmp cx, 0;
+    je .rk;
+    dec di;
+    dec cx;
+    mov al, 8;
+    call PutChar;
+    mov al, 32;
+    call PutChar;
+    mov al, 8;
+    call PutChar;
+    jmp .rk;
+.done:
+    mov byte [di], 0;
+    mov si, tty_nl;
+    call PrintStr;
+}
+
+tty_nl: db 13, 10, 0

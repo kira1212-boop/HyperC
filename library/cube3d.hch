@@ -1,0 +1,65 @@
+cube_ang: dw 0
+sin_tbl: db 0, 12, 22, 29, 32, 29, 22, 12, 0, -12, -22, -29, -32, -29, -22, -12
+cos_tbl: db 32, 29, 22, 12, 0, -12, -22, -29, -32, -29, -22, -12, 0, 12, 22, 29
+
+U0 InitGfx3D {
+    mov ax, 0x0013;
+    int 0x10;
+}
+
+U0 ClearGfx3D {
+    mov ax, 0xA000;
+    mov es, ax;
+    xor di, di;
+    mov cx, 32000;
+    xor ax, ax;
+    rep stosw;
+}
+
+U0 SpinCubeStep {
+    mov bx, [cube_ang];
+    and bx, 15;
+    movsx si, byte [sin_tbl + bx];
+    movsx di, byte [cos_tbl + bx];
+
+    mov ax, 0xA000;
+    mov es, ax;
+
+    mov cx, 4;
+.v_lp:
+    mov ax, di;
+    sub ax, si;
+    add ax, 160;
+    mov bx, ax;
+
+    mov ax, si;
+    add ax, di;
+    sar ax, 1;
+    add ax, 75;
+    imul dx, ax, 320;
+    add dx, bx;
+    mov bp, dx;
+    mov word [es:bp], 0x0E0E;
+    mov word [es:bp+320], 0x0E0E;
+
+    add bp, 14400;
+    mov word [es:bp], 0x0B0B;
+    mov word [es:bp+320], 0x0B0B;
+
+    push cx;
+    mov cx, 45;
+    sub bp, 14400;
+.pil:
+    mov byte [es:bp], 0x03;
+    add bp, 320;
+    loop .pil;
+    pop cx;
+
+    mov ax, si;
+    mov si, di;
+    neg ax;
+    mov di, ax;
+    loop .v_lp;
+
+    inc word [cube_ang];
+}

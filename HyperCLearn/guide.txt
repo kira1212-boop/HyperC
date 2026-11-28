@@ -1,0 +1,82 @@
+============================================================
+                 HYPER-C QUICK GUIDE
+============================================================
+
+1. HELLO, WORLD! (hello.hc)
+---------------------------
+#include <tty.h>
+
+U0 Main {
+    RetroInit;
+    mov si, msg;
+    PrintStr;
+    loop {}
+msg: db "Hello, World!", 13, 10, 0
+}
+
+Run it:
+  hc hello.hc --run
+
+
+2. STANDALONE 1-SECTOR PROGRAM (#bootloader)
+--------------------------------------------
+#bootloader
+
+U0 Main {
+    asm {
+        mov ax, 0x0003; int 0x10
+        mov si, txt; mov ah, 0x0E
+    .p: lodsb; test al, al; jz .h; int 0x10; jmp .p
+    .h: hlt; jmp .h
+    txt: db "Booted directly from BIOS!", 0
+    }
+}
+
+
+3. DATA TYPES & REGISTERS
+-------------------------
+Types:
+  U0  = Void (Functions)
+  U8  = 8-bit Byte  (db)
+  U16 = 16-bit Word (dw)
+  U32 = 32-bit DWord (dd)
+
+Registers:
+  AX = Math & BIOS codes (AH=0x0E prints AL)
+  BX = Base pointer & color
+  CX = Loop counter
+  DX = Hardware ports & disk drive ID
+  SI / DI = Source & Destination memory pointers
+  ES = Extra Segment (0xB800 text | 0xA000 VGA)
+
+
+4. VGA 320x200 PIXELS (MODE 0x13)
+---------------------------------
+mov ax, 0x0013; int 0x10       // Enter 320x200 256-color mode
+mov ax, 0xA000; mov es, ax     // Point ES to VGA video memory
+imul di, [y], 320; add di, [x] // Pixel offset = (Y * 320) + X
+mov byte [es:di], 14           // Draw bright yellow pixel
+
+
+5. RAW KEYBOARD PORT (0x60)
+---------------------------
+in al, 0x64; test al, 1        // Check if a key is ready
+in al, 0x60                    // Read raw scancode (0x01=ESC, 0x39=SPACE)
+
+
+6. PC SPEAKER SOUND (PORTS 0x42 / 0x61)
+---------------------------------------
+mov al, 0xB6; out 0x43, al
+mov ax, 1521; out 0x42, al; mov al, ah; out 0x42, al
+in al, 0x61; or al, 3; out 0x61, al   // Speaker ON
+in al, 0x61; and al, 0xFC; out 0x61, al // Speaker OFF
+
+
+7. YOUR 5 LIBRARIES (#include <...h>)
+-------------------------------------
+<tty.h>     : RetroInit, PutChar, PrintStr, ReadLine
+<cube3d.h>  : InitGfx3D, ClearGfx3D, SpinCubeStep
+<math_os.h> : Rand16, SysInfoOS
+<ai.h>      : PerceptronPredict
+<hymn.h>    : UpdateHymn, StopHymn
+============================================================

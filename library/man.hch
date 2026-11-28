@@ -1,0 +1,122 @@
+man_pg: db 0
+
+U0 ShowMan {
+    mov byte [man_pg], 0;
+.draw_pg:
+    call RetroInit;
+    mov si, man_hdr;
+    call PrintStr;
+
+    mov al, [man_pg];
+    cmp al, 0; je .p0;
+    cmp al, 1; je .p1;
+    cmp al, 2; je .p2;
+    cmp al, 3; je .p3;
+    cmp al, 4; je .p4;
+    cmp al, 5; je .p5;
+    cmp al, 6; je .p6;
+    mov si, man_t7; jmp .show_txt;
+.p0: mov si, man_t0; jmp .show_txt;
+.p1: mov si, man_t1; jmp .show_txt;
+.p2: mov si, man_t2; jmp .show_txt;
+.p3: mov si, man_t3; jmp .show_txt;
+.p4: mov si, man_t4; jmp .show_txt;
+.p5: mov si, man_t5; jmp .show_txt;
+.p6: mov si, man_t6;
+
+.show_txt:
+    call PrintStr;
+    mov si, man_ftr;
+    call PrintStr;
+
+.wait_k:
+    xor ah, ah;
+    int 0x16;
+    cmp al, 'q'; je .exit_man;
+    cmp al, 'Q'; je .exit_man;
+    cmp al, 27;  je .exit_man;
+    cmp al, 'n'; je .next_p;
+    cmp al, 'N'; je .next_p;
+    cmp al, ' '; je .next_p;
+    cmp al, 'p'; je .prev_p;
+    cmp al, 'P'; je .prev_p;
+    jmp .wait_k;
+
+.next_p:
+    inc byte [man_pg];
+    cmp byte [man_pg], 8;
+    jl .draw_pg;
+    mov byte [man_pg], 0;
+    jmp .draw_pg;
+
+.prev_p:
+    cmp byte [man_pg], 0;
+    jg .dec_p;
+    mov byte [man_pg], 7;
+    jmp .draw_pg;
+.dec_p:
+    dec byte [man_pg];
+    jmp .draw_pg;
+
+.exit_man:
+    call RetroInit;
+}
+
+man_hdr: db '=== HYPER-C OS (HXOS2) TECHNICAL REFERENCE MANUAL (8 PAGES) ===', 13, 10, 13, 10, 0
+man_ftr: db 13, 10, 13, 10, '[N/Space] Next Page   [P] Prev Page   [Q/Esc] Exit Manual', 0
+
+man_t0: db '[1/8] HYPER-C LANGUAGE SYNTAX & CONTROL FLOW', 13, 10,
+        db '  Entry Point : U0 Main { RetroInit; ... } (U0 = void return)', 13, 10,
+        db '  Inline Asm  : Direct x86 instructions inside U0 blocks', 13, 10,
+        db '  Strings     : "Text" compiles to PrintStr(SI) automatically', 13, 10,
+        db '  Loops/Jumps : loop { ... }, cmp/je/jne/jl/jg, call FuncName', 13, 10,
+        db '  Headers     : #include "tty.hch", "fs.hch", "cube3d.hch"', 0
+
+man_t1: db '[2/8] DATA TYPES, CPU REGISTERS & REAL-MODE MEMORY', 13, 10,
+        db '  Primitives  : U8 (1B byte), U16 (2B word), U32 (4B dword)', 13, 10,
+        db '  Data Labels : var_name: db 0 | dw 0x1234 | dd 0x00000000', 13, 10,
+        db '  GP Regs     : AX (accum), BX (base), CX (count), DX (I/O)', 13, 10,
+        db '  Pointers    : SI (source str), DI (dest pixel), BP/SP (stack)', 13, 10,
+        db '  Segments    : CS/DS/SS=0x0000 | ES=0xA000 (VGA) | 0xB800 (Text)', 0
+
+man_t2: db '[3/8] VGA MODE 13h (320x200x256) & 3D ENGINE (cube3d.hch)', 13, 10,
+        db '  Init Mode   : mov ax, 0x0013; int 0x10 (256-color linear framebuffer)', 13, 10,
+        db '  Plot Pixel  : mov ax, 0xA000; mov es, ax; DI=(Y*320)+X; stosb', 13, 10,
+        db '  Text Mode   : mov ax, 0x0003; int 0x10 (80x25 VGA color text)', 13, 10,
+        db '  3D Pipeline : Fixed-point sin/cos LUT -> rotate X/Y/Z -> persp div', 13, 10,
+        db '  Bresenham   : Integer edge rasterizer in cube3d.hch (no FPU needed)', 0
+
+man_t3: db '[4/8] PIT TIMER (8253/8254) & PC SPEAKER SYNTH (hymn.hch)', 13, 10,
+        db '  Base Clock  : 1,193,180 Hz -> Divisor = 1193180 / Target_Hz', 13, 10,
+        db '  Program PIT : out 0x43, 0xB6 (Ch.2 square wave), then LO/HI to 0x42', 13, 10,
+        db '  Gate On     : in al, 0x61; or al, 0x03; out 0x61, al', 13, 10,
+        db '  Gate Off    : in al, 0x61; and al, 0xFC; out 0x61, al', 13, 10,
+        db '  BIOS Delay  : mov ah, 0x86; mov cx:dx, microseconds; int 0x15', 0
+
+man_t4: db '[5/8] FILESYSTEM (fs.hch / osfs.hch) & DISK BIOS (INT 13h)', 13, 10,
+        db '  Sector Size : 512 bytes | CHS/LBA read via INT 13h (AH=02h/42h)', 13, 10,
+        db '  File Table  : Flat directory entries (Name, StartSector, ByteLen)', 13, 10,
+        db '  File Ops    : ls (list), load (read to 0x9600), save (write sectors)', 13, 10,
+        db '  Text Editor : edit <file> -> RAM buffer -> flush to disk sectors', 13, 10,
+        db '  Signatures  : First 6 bytes checked before executing binary payloads', 0
+
+man_t5: db '[6/8] BUILT-IN SHELL COMMANDS & KEYBOARD I/O (tty.hch)', 13, 10,
+        db '  help        : Display command summary & system status', 13, 10,
+        db '  cls / info  : Clear VGA screen / show CPU, RAM & disk geometry', 13, 10,
+        db '  ls / run    : List disk files / compile & execute .hc source', 13, 10,
+        db '  edit / man  : Open inline source editor / launch 8-page manual', 13, 10,
+        db '  load / reboot: Load HXASM binary at 0x9600 / cold reboot (INT 19h)', 0
+
+man_t6: db '[7/8] BOOTLOADER, KERNEL & MEMORY MAP (0x0000 - 0xFFFF)', 13, 10,
+        db '  0x0500-0x7BFF: Free Conventional RAM & Kernel Stack (SS:SP)', 13, 10,
+        db '  0x7C00-0x7DFF: Stage-1 MBR Bootloader (512B, ends with 0xAA55)', 13, 10,
+        db '  0x8000-0x95FF: Hyper-C OS Core Kernel (.hcd image, loaded by MBR)', 13, 10,
+        db '  0x9600-0xEFFF: Fullscreen User App Slot (Signature: HXASM\\x02)', 13, 10,
+        db '  0xA0000-0xBFFFF: VGA Video RAM (0xA000 GFX / 0xB800 Text)', 0
+
+man_t7: db '[8/8] AI ENGINE (ai.hch) & FIXED-POINT MATH (math_os.hch)', 13, 10,
+        db '  math_os.hch : 8.8 fixed-point mul/div, integer sqrt, 256-entry sin', 13, 10,
+        db '  ai.hch      : Rule/pattern tokenizer & Markov/response lookup table', 13, 10,
+        db '  text.hch    : String compare (strcmp), length (strlen), atoi/itoa', 13, 10,
+        db '  Interrupts  : INT 10h (Video), INT 13h (Disk), INT 16h (Kbd)', 13, 10,
+        db '  Compiler    : hx_compiler.py translates .hc/.hch -> flat x86 binary', 0

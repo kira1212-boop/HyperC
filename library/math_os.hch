@@ -1,0 +1,13 @@
+rand_seed: dw 0xACE1
+
+U0 Rand16 {
+    mov ax, [rand_seed];
+    mov dx, 25173;
+    mul dx;
+    add ax, 13849;
+    mov [rand_seed], ax;
+}
+
+U0 SysInfoOS {
+    mov ax, 0x0200;
+}
