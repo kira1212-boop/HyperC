@@ -1,0 +1,6 @@
+*.hc linguist-language=HyperC linguist-detectable=true
+*.hch linguist-language=HyperC linguist-detectable=true
+*.hcl linguist-language=HyperC linguist-detectable=true
+index.html linguist-documentation
+site/* linguist-documentation
+manual/* linguist-documentation
