@@ -1,7 +1,4 @@
-================================================================
-[23/29] CH.2 [4/10] SourceHYC DIRECT VRAM (0xB800 & 0xA000)
-================================================================
-Text VRAM (0xB800): 2 bytes/cell (char + attr, e.g. 0x1E = yellow/blue).
-VGA VRAM (0xA000): 64,000 linear bytes (y * 320 + x).
-Use 'rep stosw' / 'rep stosb' for fast screen fills.
-================================================================
+============================================================
+CH.3 [23/30] lodsb STRING LOOP
+asm { call .b; .b: pop bx; lea si, [bx+(m-.b)]; mov ah,0x0E; .l: lodsb; test al,al; jz .d; int 0x10; jmp .l; m: db "Hi",0; .d: }
+============================================================

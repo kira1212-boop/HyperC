@@ -1,26 +1,13 @@
 #!/usr/bin/env python3
 import os, sys
-
-man_dir = os.path.expanduser("~/HyperC/manual")
-args = sys.argv[1:]
-
-if "--ch" in args:
-    ch = args[args.index("--ch") + 1]
-    pages = range(10, 20) if ch == "1" else range(20, 30)
-    for p in pages:
-        f = os.path.join(man_dir, f"{p:02d}.txt")
-        if os.path.isfile(f):
-            print(open(f).read().rstrip())
-elif "--man" in args:
-    idx = args.index("--man") + 1
-    if idx < len(args) and args[idx].isdigit():
-        f = os.path.join(man_dir, f"{int(args[idx]):02d}.txt")
-        if os.path.isfile(f):
-            print(open(f).read().rstrip())
-            sys.exit(0)
-    print("Usage: hxman --man <1..30> | hxman --ch <1|2> | hxman")
+d = os.path.expanduser("~/HyperC/manual")
+a = sys.argv[1:]
+show = lambda s, e: [print(open(f"{d}/{p:02d}.txt").read().rstrip()) for p in range(s, e+1) if os.path.isfile(f"{d}/{p:02d}.txt")]
+if "--ch" in a:
+    c = a[a.index("--ch")+1]
+    show(1,10) if c=="1" else show(11,20) if c=="2" else show(21,30)
+elif "--man" in a:
+    p = int(a[a.index("--man")+1])
+    show(p, p)
 else:
-    for p in range(1, 31):
-        f = os.path.join(man_dir, f"{p:02d}.txt")
-        if os.path.isfile(f):
-            print(open(f).read().rstrip())
+    show(1, 30)

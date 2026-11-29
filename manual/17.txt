@@ -1,0 +1,6 @@
+============================================================
+CH.2 [17/30] HARDWARE PROBES
+memtest; -> BIOS INT 12h/15h RAM MB
+sysinfo; -> CPUID EAX=0 vendor
+cpuinfo; -> CPUID 0x80000002..4 brand
+============================================================
