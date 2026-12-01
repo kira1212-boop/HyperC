@@ -1,0 +1,32 @@
+HYC(1)                  #softwareHYC Reference                   HYC(1)
+
+NAME
+    #softwareHYC — 60 FPS Native X11 Arcade Games (pong.hc)
+
+SYNOPSIS
+    window("Title");
+    while (1) { if (key_up) ... if (key_down) ... clear; rect(x,y,w,h); sleep(16); }
+
+DESCRIPTION
+    Builds real-time 60 FPS native X11 arcade games directly from HyperC source:
+    - O_NONBLOCK X11 event polling (W/S or Up/Down arrows, ESC/Q to quit)
+    - ClearArea (opcode 61) + PolyFillRectangle (opcode 70)
+    - 16 ms frame pacing via Linux sys_nanosleep (syscall 35)
+
+COMPLETE RUNNABLE EXAMPLE (pong.hc)
+    #softwareHYC
+    U0 Main {
+        window("HyperC v26 - pong.hc (W/S or Up/Down)");
+        I64 p1_y = 200; I64 ai_y = 200; I64 bx = 320; I64 by = 240;
+        while (1) {
+            if (key_up)   p1_y -= 7;
+            if (key_down) p1_y += 7;
+            if (key_quit) break;
+            clear;
+            rect(20, p1_y, 14, 80);
+            rect(606, ai_y, 14, 80);
+            rect(bx, by, 14, 14);
+            sleep(16);
+        }
+    }
+    // Compile & Play: sfthyc -c pong.hc -o pong.hlrt --run

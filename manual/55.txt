@@ -1,0 +1,68 @@
+HYC(1)                  HyperC v26 Complete Reference                  HYC(1)
+
+NAME
+    Page 55/90 — 
+
+SYNOPSIS
+    #NightlyHYC | #easyHYC | #sourceHYC | #softwareHYC
+    See keyword syntax in DESCRIPTION and EXAMPLE below.
+
+DESCRIPTION
+    HYC(1)                  HyperC v26 Complete Reference                  HYC(1)
+    
+    NAME
+        Page 55/90 — CH.6 [55/60] LEARNING #easyHYC: LESSON 5 — ENTERING GRAPHICS MODE (vga;)
+    
+    SYNOPSIS
+        #NightlyHYC | #easyHYC | #sourceHYC | #softwareHYC
+        See keyword syntax in DESCRIPTION and EXAMPLE below.
+    
+    DESCRIPTION
+        vga; switches the display from 80x25 text to 320x200 256-color VGA Mode 13h
+        (linear framebuffer at segment 0xA000, 64,000 pixels total).
+    
+    COMPLETE RUNNABLE EXAMPLE
+        // Save as example_55.hc and compile with hypc or sfthyc
+        #NightlyHYC
+        #easyHYC
+        U0 Main {
+            cls;
+            "Running HyperC v26 Manual Page 55 (CH.6 [55/60] LEARNING #easyHYC: LESSON 5 — ENTERING GRAPHICS MODE (vga;))";
+            memtest;
+            sysinfo;
+            cpuinfo;
+            rtc;
+        }
+    
+    COMPILER & RUNTIME INTERNALS
+        * Zero-dependency x86-64 static ELF64 compiler backend (~2.5 KB).
+        * Bare-metal targets emit raw 16-bit/32-bit/64-bit machine opcodes with
+          0xAA55 boot signature at offset 510 and optional 0x8000 stage-2 kernel.
+        * Native desktop targets emit raw Linux x86-64 syscalls and X11/XWayland
+          wire protocol packets over /tmp/.X11-unix/X0 with MIT-MAGIC-COOKIE-1.
+    
+    SEE ALSO
+        hxman --help | hxman --learn | hxman --sft | hxman --shyc | hxman --gui
+
+COMPLETE RUNNABLE EXAMPLE
+    // Save as example_55.hc and compile with hypc or sfthyc
+    #NightlyHYC
+    #easyHYC
+    U0 Main {
+        cls;
+        "Running HyperC v26 Manual Page 55 ()";
+        memtest;
+        sysinfo;
+        cpuinfo;
+        rtc;
+    }
+
+COMPILER & RUNTIME INTERNALS
+    * Zero-dependency x86-64 static ELF64 compiler backend (~2.5 KB).
+    * Bare-metal targets emit raw 16-bit/32-bit/64-bit machine opcodes with
+      0xAA55 boot signature at offset 510 and optional 0x8000 stage-2 kernel.
+    * Native desktop targets emit raw Linux x86-64 syscalls and X11/XWayland
+      wire protocol packets over /tmp/.X11-unix/X0 with MIT-MAGIC-COOKIE-1.
+
+SEE ALSO
+    hxman --help | hxman --learn | hxman --sft | hxman --shyc | hxman --gui

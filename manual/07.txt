@@ -1,20 +1,67 @@
-================================================================
-[7/8] MULTI-HEADER SUPPORT (.hch) & REUSABLE LIBRARIES
-================================================================
-1. INCLUDE MULTIPLE .hch HEADERS VIA CLI:
-   hypc -xc palette.hch -xc ui.hch -xc audio.hch \
-        -c kernel.hc -o kernel.hcp --run
-   -> Every -xc flag loads reusable functions, color macros, and
-      constants in order before compiling your .hc source files.
+HYC(1)                  HyperC v26 Complete Reference                  HYC(1)
 
-2. INCLUDE MULTIPLE HEADERS IN link.hcl:
-   header palette.hch
-   header ui.hch
-   header audio.hch
-================================================================
+NAME
+    Page 07/90 — 
 
---- NEW CHAPTER: HEADER INCLUDE SEARCH PATHS ---
-   In #sourceHYC files, #include <header.h> automatically searches
-   ~/HyperC/ recursively (with built-in fallback support for
-   hymn.h PC speaker routines).
-================================================================
+SYNOPSIS
+    #NightlyHYC | #easyHYC | #sourceHYC | #softwareHYC
+    See keyword syntax in DESCRIPTION and EXAMPLE below.
+
+DESCRIPTION
+    HYC(1)                  HyperC v26 Complete Reference                  HYC(1)
+    
+    NAME
+        Page 07/90 — CH.1 [07/40] MULTI-FILE LINKER (.hcl) & linker.ld
+    
+    SYNOPSIS
+        #NightlyHYC | #easyHYC | #sourceHYC | #softwareHYC
+        See keyword syntax in DESCRIPTION and EXAMPLE below.
+    
+    DESCRIPTION
+        link.hcl: boot boot.hc | link kernel.hc | out0 = boot.hcp | out1 = kernel.hcp | image os.img
+    
+    COMPLETE RUNNABLE EXAMPLE
+        // Save as example_07.hc and compile with hypc or sfthyc
+        #NightlyHYC
+        #easyHYC
+        U0 Main {
+            cls;
+            "Running HyperC v26 Manual Page 07 (CH.1 [07/40] MULTI-FILE LINKER (.hcl) & linker.ld)";
+            memtest;
+            sysinfo;
+            cpuinfo;
+            rtc;
+        }
+    
+    COMPILER & RUNTIME INTERNALS
+        * Zero-dependency x86-64 static ELF64 compiler backend (~2.5 KB).
+        * Bare-metal targets emit raw 16-bit/32-bit/64-bit machine opcodes with
+          0xAA55 boot signature at offset 510 and optional 0x8000 stage-2 kernel.
+        * Native desktop targets emit raw Linux x86-64 syscalls and X11/XWayland
+          wire protocol packets over /tmp/.X11-unix/X0 with MIT-MAGIC-COOKIE-1.
+    
+    SEE ALSO
+        hxman --help | hxman --learn | hxman --sft | hxman --shyc | hxman --gui
+
+COMPLETE RUNNABLE EXAMPLE
+    // Save as example_07.hc and compile with hypc or sfthyc
+    #NightlyHYC
+    #easyHYC
+    U0 Main {
+        cls;
+        "Running HyperC v26 Manual Page 07 ()";
+        memtest;
+        sysinfo;
+        cpuinfo;
+        rtc;
+    }
+
+COMPILER & RUNTIME INTERNALS
+    * Zero-dependency x86-64 static ELF64 compiler backend (~2.5 KB).
+    * Bare-metal targets emit raw 16-bit/32-bit/64-bit machine opcodes with
+      0xAA55 boot signature at offset 510 and optional 0x8000 stage-2 kernel.
+    * Native desktop targets emit raw Linux x86-64 syscalls and X11/XWayland
+      wire protocol packets over /tmp/.X11-unix/X0 with MIT-MAGIC-COOKIE-1.
+
+SEE ALSO
+    hxman --help | hxman --learn | hxman --sft | hxman --shyc | hxman --gui

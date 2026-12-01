@@ -1,0 +1,8 @@
+// HyperC Master Header: every.hch (Loads all #easyHYC subsystems)
+memtest;
+sysinfo;
+cpuinfo;
+rtc;
+vga;
+box;
+pixels;

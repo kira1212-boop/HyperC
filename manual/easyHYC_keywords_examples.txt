@@ -1,0 +1,40 @@
+HYC(1)             #easyHYC Complete Keywords & Examples             HYC(1)
+
+ALL #easyHYC KEYWORDS (20):
+  cls;                  -> Clear 80x25 text screen (BIOS Mode 0x03)
+  "text";               -> Print string literal + newline (INT 10h AH=0x0E)
+  vga;                  -> Switch to 320x200 256-color VGA (Mode 0x13)
+  pixel(x, y, color);   -> Plot pixel at X (0-319), Y (0-199), Color (0-255)
+  box(x, y, w, h, c);   -> Draw filled VGA rectangle (box; draws default cyan box)
+  pixels;               -> Draw horizontal bright-yellow pixel bar at y=100
+  templecross;          -> Fill royal-blue backdrop + draw golden Temple Cross
+  tone(freq, ms);       -> Play PC speaker tone via PIT 0x42 + Port 0x61
+  beep;                 -> Play standard hardware PC speaker chime
+  wait(ms);             -> Pause execution for ms milliseconds (INT 15h AH=0x86)
+  memtest; / memcheck;  -> Probe physical RAM ([MEMTEST] 64 MB RAM OK)
+  sysinfo;              -> Print x86 real-mode system status
+  cpuinfo;              -> Print x86 CPU readiness status
+  rtc;                  -> Query CMOS Real-Time Clock (INT 1Ah)
+  keyboard; / authlock; -> Wait for keypress (BIOS INT 16h AH=0x00)
+  halt;                 -> Stop CPU cleanly (cli; hlt)
+  reboot;               -> Trigger warm BIOS reset (jmp 0xFFFF:0x0000)
+
+COMPLETE RUNNABLE EXAMPLE (#easyHYC):
+  #bootloader
+  #easyHYC
+
+  U0 Main {
+      cls;
+      "=== HyperC v26 #easyHYC Full Showcase ===";
+      memtest;
+      sysinfo;
+      cpuinfo;
+      rtc;
+      tone(30, 250);
+      wait(500);
+      templecross;
+      box(20, 20, 60, 40, 11);
+      pixel(160, 100, 15);
+      halt;
+  }
+  // Compile & Boot: hypc -c app.hc -o app.hcp --run

@@ -1,41 +1,29 @@
-================================================================
-[2/8] VGA MODE 13h, 3D PIXEL, MULTI-COLOR TITLE & TYPOGRAPHY
-================================================================
-Switch into 320x200 256-color VGA mode (0xA000) before drawing:
+HYC(1)                  HyperC v26 Complete Reference                  HYC(1)
 
-1. MULTI-COLOR TITLE BANNER & SCALED TEXT:
-   title("{ltred}HXAMOS {yellow}Linked {ltcyan}Kernel", black, white, 1);
-     -> Supports inline {color} tags, background color, default
-        text color, and optional scale size (1..4).
-   bigtext(x, y, "Label", col, scale);
-   text(row, col, "Label");
+NAME
+    Page 02/90 [Chapter 1] — Program Entry (U0 Main) & Statement Syntax
 
-2. 2D & 3D PROJECTED PIXEL PRIMITIVES:
-   vga;
-   pixel(x, y, color);
-   pixel(x, y, z, row, col, "color", "width", "length");
-     -> row: 1 (top) to 319 (bottom); col: 0 (left) to 319 (right)
-        with 3D Z-depth projection and (width x length) block size.
-   box(x, y, w, h, color);
+SYNOPSIS
+    U0 Main { <statements>; }
+    // Single-line comment
 
-3. PALETTE COLOR NAMES & CODES (0..15):
-   black(0) blue(1) green(2) cyan(3) red(4) purple(5) brown(6)
-   gray(7) ltblue(9) ltgreen(10) ltcyan(11) ltred(12) yellow(14) white(15)
-================================================================
+DESCRIPTION
+    Every HyperC program begins execution inside U0 Main { ... }. Unlike C,
+    HyperC omits empty parameter parentheses on U0 Main, terminates statements
+    with semicolons (;), and supports // single-line comments.
 
-4. GRADIENTS & DESKTOP TASKBAR:
-   gradient("blue", "ltblue", "cyan", "ltcyan", "white", "320", "320", "200");
-     -> Renders a multi-stop horizontal color gradient across VGA RAM.
-   taskbar("gray", "320", "320", "16", "0", "184", "bottom");
-     -> Renders a 3D-bordered desktop taskbar at bottom/top or (x, y).
-================================================================
+COMPLETE RUNNABLE EXAMPLE
+    #easyHYC
+    U0 Main {
+        // Print two lines in 16-bit BIOS text mode
+        "Line 1: U0 Main entry active";
+        "Line 2: Semicolon terminated";
+    }
 
---- NEW CHAPTER: DESKTOP UI, PALETTE DAC & VSYNC ---
-   vsync;                             -> Sync to VGA retrace (0x3DA)
-   palette(idx, r, g, b);             -> Program VGA DAC RGB (0..63)
-   border(color);                     -> Top/bottom VGA screen border
-   window(x, y, w, h, "Title", col);  -> Bare-metal desktop window
-   button(x, y, w, h, "Label", col);  -> Bare-metal UI button
-   progressbar(x, y, w, pct, col);    -> 0-100% progress meter
-   templecross;                       -> 3D rotating cross + halo
-================================================================
+COMPILER & HARDWARE INTERNALS
+    U0 denotes a void/unit return type (inspired by HolyC). In #easyHYC mode,
+    string literals emit an inline jump-over-data sequence followed by a BIOS
+    INT 10h (AH=0x0E) teletype print loop.
+
+SEE ALSO
+    hypc(1), sfthyc(1), HYCVER(1), hxman --help, hxman --search <keyword>

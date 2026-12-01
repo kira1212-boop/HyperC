@@ -1,26 +1,32 @@
-================================================================
-[5/8] INTERACTIVE SHELLS, ENTER HOOKS & ASCII TYPEWRITER
-================================================================
-1. ASCII ARTIST CANVAS (Arrow Keys + ESC Clear):
-   typewriter;
-   -> Pure typing mode with NO '>' prompt, Up/Down/Left/Right
-      arrow cursor navigation, Backspace erase, and ESC clear.
+HYC(1)                  HyperC v26 Complete Reference                  HYC(1)
 
-2. BARE-METAL SHELL, ENTER HANDLER & KEY BINDINGS:
-   shell(row, col, "HXAMOS>", "cmdline", "yellow");
-   cmd("help") {
-       bigtext(48, 128, "CONNECTED OS!", ltgreen, 2);
-   }
-   cmd("reboot") {
-       reboot;
-   }
-   enter("help");     -> Runs named cmd() block when Enter is pressed
-   key("0x1B", "cls", "Cleared!");
-   keyboard;
-================================================================
+NAME
+    Page 05/90 [Chapter 1] — Header Directives (#add, #into, #header) & .hch Modules
 
---- NEW CHAPTER: INLINE SHELL COMMAND OPERATIONS ---
-   Inside cmd("name") { ... }, you can directly print strings
-   ("text";), trigger PC speaker tones (beep(freq, ms);), redraw
-   VGA gradients/taskbars, or reboot/halt the machine.
-================================================================
+SYNOPSIS
+    #add "<module.hch>"
+    #into "<module.hch>"
+    #header "<module.hch>"
+
+DESCRIPTION
+    HyperC replaces C's #include with three expressive preprocessor directives:
+    #add, #into, and #header. Each directive expands reusable .hch modules from
+    ~/HyperC/include/ directly into the source stream before compilation.
+
+COMPLETE RUNNABLE EXAMPLE
+    #NightlyHYC
+    #easyHYC
+    #add "memtest.hch"
+    #into "cpuinfo.hch"
+    #header "rtc.hch"
+
+    U0 Main {
+        "All three header directives expanded cleanly!";
+    }
+
+COMPILER & HARDWARE INTERNALS
+    Available modules in ~/HyperC/include/:
+    memtest.hch, vga.hch, cpuinfo.hch, rtc.hch, box.hch, pixels.hch, every.hch.
+
+SEE ALSO
+    hypc(1), sfthyc(1), HYCVER(1), hxman --help, hxman --search <keyword>

@@ -1,4 +1,67 @@
-============================================================
-CH.3 [27/30] DISK READ INT 13h
-asm { mov ax,0x0208; mov cx,0x0002; xor dh,dh; mov bx,0x8000; int 0x13; jmp 0x0000:0x8000; }
-============================================================
+HYC(1)                  HyperC v26 Complete Reference                  HYC(1)
+
+NAME
+    Page 27/90 — 
+
+SYNOPSIS
+    #NightlyHYC | #easyHYC | #sourceHYC | #softwareHYC
+    See keyword syntax in DESCRIPTION and EXAMPLE below.
+
+DESCRIPTION
+    HYC(1)                  HyperC v26 Complete Reference                  HYC(1)
+    
+    NAME
+        Page 27/90 — CH.3 [27/40] DISK SECTOR READ (INT 13h, AH=0x02)
+    
+    SYNOPSIS
+        #NightlyHYC | #easyHYC | #sourceHYC | #softwareHYC
+        See keyword syntax in DESCRIPTION and EXAMPLE below.
+    
+    DESCRIPTION
+        asm { mov ax,0x0210; mov cx,0x0002; xor dh,dh; mov bx,0x8000; int 0x13; jmp 0x0000:0x8000; }
+    
+    COMPLETE RUNNABLE EXAMPLE
+        // Save as example_27.hc and compile with hypc or sfthyc
+        #NightlyHYC
+        #easyHYC
+        U0 Main {
+            cls;
+            "Running HyperC v26 Manual Page 27 (CH.3 [27/40] DISK SECTOR READ (INT 13h, AH=0x02))";
+            memtest;
+            sysinfo;
+            cpuinfo;
+            rtc;
+        }
+    
+    COMPILER & RUNTIME INTERNALS
+        * Zero-dependency x86-64 static ELF64 compiler backend (~2.5 KB).
+        * Bare-metal targets emit raw 16-bit/32-bit/64-bit machine opcodes with
+          0xAA55 boot signature at offset 510 and optional 0x8000 stage-2 kernel.
+        * Native desktop targets emit raw Linux x86-64 syscalls and X11/XWayland
+          wire protocol packets over /tmp/.X11-unix/X0 with MIT-MAGIC-COOKIE-1.
+    
+    SEE ALSO
+        hxman --help | hxman --learn | hxman --sft | hxman --shyc | hxman --gui
+
+COMPLETE RUNNABLE EXAMPLE
+    // Save as example_27.hc and compile with hypc or sfthyc
+    #NightlyHYC
+    #easyHYC
+    U0 Main {
+        cls;
+        "Running HyperC v26 Manual Page 27 ()";
+        memtest;
+        sysinfo;
+        cpuinfo;
+        rtc;
+    }
+
+COMPILER & RUNTIME INTERNALS
+    * Zero-dependency x86-64 static ELF64 compiler backend (~2.5 KB).
+    * Bare-metal targets emit raw 16-bit/32-bit/64-bit machine opcodes with
+      0xAA55 boot signature at offset 510 and optional 0x8000 stage-2 kernel.
+    * Native desktop targets emit raw Linux x86-64 syscalls and X11/XWayland
+      wire protocol packets over /tmp/.X11-unix/X0 with MIT-MAGIC-COOKIE-1.
+
+SEE ALSO
+    hxman --help | hxman --learn | hxman --sft | hxman --shyc | hxman --gui

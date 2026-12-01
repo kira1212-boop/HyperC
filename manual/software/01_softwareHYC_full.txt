@@ -1,0 +1,49 @@
+HYC(1)             #softwareHYC Complete Reference (58 Keywords)     HYC(1)
+
+NATIVE X11/WAYLAND GUI, 3D GRAPHICS & 60 FPS GAME KEYWORDS (8):
+  window("Title");      -> Open native 640x480 X11/Wayland window (zero Python/C/QEMU)
+  cube;                 -> Draw 12-edge 3D wireframe cube (X11 PolySegment)
+  while (1) { ... }     -> 60 FPS non-blocking game loop
+  key_up / key_down     -> Poll W/Up and S/Down key states (O_NONBLOCK)
+  key_quit              -> Detect ESC or Q keypress to exit cleanly
+  clear;                -> Clear window framebuffer (X11 ClearArea)
+  rect(x, y, w, h);     -> Draw filled rectangle (X11 PolyFillRectangle)
+  sleep(ms);            -> Frame pacing via Linux sys_nanosleep (16 ms = 60 FPS)
+
+ALL 50 #softwareHYC SYSTEM KEYWORDS:
+  Games (10): game_init; window_open; frame_clear; sprite_draw; tilemap_load;
+              physics_step; collide_box; audio_play; input_poll; vsync_swap;
+  Apps  (10): app_init; ui_box; ui_button; ui_label; ui_grid;
+              theme_dark; event_loop; dialog_msg; clipboard_set; app_exit;
+  Ent   (10): net_socket; http_serve; json_parse; db_connect; db_query;
+              thread_spawn; mutex_lock; log_audit; env_load; metrics_emit;
+  Sec   (10): ring_check; ring0_gate; ring1_drv; ring2_svc; ring3_drop;
+              cap_sandbox; sec_hash; sec_encrypt; acl_verify; zero_wipe;
+  Mem   (10): mem_alloc; mem_free; mem_arena; mem_protect; gc_sweep;
+              lib_load; lib_sym; ffi_call; sys_linux; sys_win32;
+
+EXAMPLE 1 — Native X11 Window + 3D Wireframe Cube:
+  #softwareHYC
+  U0 Main {
+      window("HyperC v26 Pure X11/Wayland!");
+      cube;
+  }
+  // Compile & Run: sfthyc -c app.hc -o app.hlrt --run
+
+EXAMPLE 2 — 60 FPS Native Arcade Game (pong.hc):
+  #softwareHYC
+  U0 Main {
+      window("HyperC v26 - pong.hc (W/S or Up/Down)");
+      I64 p1_y = 200; I64 ai_y = 200; I64 bx = 320; I64 by = 240;
+      while (1) {
+          if (key_up)   p1_y -= 7;
+          if (key_down) p1_y += 7;
+          if (key_quit) break;
+          clear;
+          rect(20, p1_y, 14, 80);
+          rect(606, ai_y, 14, 80);
+          rect(bx, by, 14, 14);
+          sleep(16);
+      }
+  }
+  // Compile & Play: sfthyc -c pong.hc -o pong.hlrt --run

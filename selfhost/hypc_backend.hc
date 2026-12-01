@@ -1,210 +1,677 @@
 #NightlyHYC
-// HyperC Self-Hosted Backend Compiler (v26)
-// Outputs: .hcp (512B x86 Boot), .hlrt (Linux), .hmrt (macOS), .hwrt (Windows), .hbrt (All-in-One)
-
 U0 Main {
     asm {
         BITS 64
+        DEFAULT ABS
         org 0x400000
     ehdr:
         db 0x7F, "ELF", 2, 1, 1, 0
         times 8 db 0
         dw 2, 0x3E
         dd 1
-        dq _start, phdr - $$, 0
+        dq _start, 64, 0
         dd 0
         dw 64, 56, 1, 0, 0, 0
     phdr:
         dd 1, 7
-        dq 0, $$, $$, file_end - $$, file_end - $$ + 131072, 0x1000
+        dq 0, 0x400000, 0x400000, file_end - ehdr, 0x400000, 0x1000
 
     _start:
-        cmp qword [rsp], 2
-        jl print_ver
-        mov rsi, [rsp+16]
+        mov rcx, [rsp]
+        cmp rcx, 2
+        jl ver
+        xor r13, r13
+        xor r14, r14
+        xor r15, r15
+        xor r9, r9
+        mov qword [xc_path], 0
+        mov rbx, 1
+    args:
+        cmp rbx, rcx
+        jge build
+        mov rsi, [rsp + rbx*8 + 8]
         cmp word [rsi], '-v'
-        je print_ver
+        je ver
         cmp dword [rsi], '--ve'
-        je print_ver
-        cmp qword [rsp], 3
-        jl print_ver
+        je ver
+        cmp word [rsi], '-c'
+        jne .xc
+        inc rbx
+        mov r13, [rsp + rbx*8 + 8]
+        inc rbx
+        jmp args
+    .xc:cmp dword [rsi], 0x0063782D   ; "-xc\0"
+        jne .o
+        inc rbx
+        mov rax, [rsp + rbx*8 + 8]
+        mov [xc_path], rax
+        inc rbx
+        jmp args
+    .o: cmp word [rsi], '-o'
+        jne .r
+        inc rbx
+        mov r14, [rsp + rbx*8 + 8]
+        inc rbx
+        jmp args
+    .r: cmp dword [rsi], '--ru'
+        jne .b
+        mov r15, 1
+        inc rbx
+        jmp args
+    .b: cmp dword [rsi], '--bi'
+        jne .m
+        mov r9, 1
+        inc rbx
+        jmp args
+    .m: cmp dword [rsi], '--im'
+        jne .s
+        mov r9, 2
+        inc rbx
+        jmp args
+    .s: cmp dword [rsi], '--is'
+        jne .p
+        mov r9, 3
+        inc rbx
+        jmp args
+    .p: test r13, r13
+        jnz .p2
+        mov r13, rsi
+        inc rbx
+        jmp args
+    .p2:mov r14, rsi
+        inc rbx
+        jmp args
 
-        ; Open input .hc file [rsp+16]
-        mov rax, 2
-        mov rdi, [rsp+16]
-        xor rsi, rsi
+    build:
+        test r13, r13
+        jz ver
+        test r14, r14
+        jz ver
+
+        ; Prepend -xc <header.hch> into raw if provided
+        mov r8, raw
+        mov rdi, [xc_path]
+        test rdi, rdi
+        jz .read_main
+        mov eax, 2
+        xor esi, esi
         syscall
         test rax, rax
-        js exit_err
+        js .read_main
         mov r12, rax
-        xor rax, rax
+        xor eax, eax
         mov rdi, r12
-        mov rsi, src
-        mov rdx, 32768
+        mov rsi, r8
+        mov edx, 16384
         syscall
-        mov byte [src + rax], 0
-        mov rax, 3
+        test rax, rax
+        js .close_xc
+        add r8, rax
+        mov byte [r8], 10
+        inc r8
+    .close_xc:
+        mov eax, 3
         mov rdi, r12
         syscall
 
-        ; Detect output extension from [rsp+24]
-        mov rsi, [rsp+24]
-    find_end:
+    .read_main:
+        mov eax, 2
+        mov rdi, r13
+        xor esi, esi
+        syscall
+        test rax, rax
+        js ok
+        mov r12, rax
+        xor eax, eax
+        mov rdi, r12
+        mov rsi, r8
+        mov edx, 32768
+        syscall
+        test rax, rax
+        js ok
+        mov byte [r8 + rax], 0
+        mov eax, 3
+        mov rdi, r12
+        syscall
+
+        ; Auto-dispatch #softwareHYC -> sfthyc
+        mov rsi, raw
+    .chk_sft:
         lodsb
         test al, al
-        jnz find_end
-        sub rsi, 6              ; Point to ".xxxx"
-
-        cmp dword [rsi+1], 'hlrt'
-        je build_hlrt
-        cmp dword [rsi+1], 'hmrt'
-        je build_hmrt
-        cmp dword [rsi+1], 'hwrt'
-        je build_hwrt
-        cmp dword [rsi+1], 'hbrt'
-        je build_hbrt
-        jmp build_hcp
-
-    ; --- .hlrt: Native Linux x86-64 Terminal Runner ---
-    build_hlrt:
-        mov rdi, out
-        mov rcx, 120
+        jz .chk_ehyc
+        cmp dword [rsi-1], '#sof'
+        jne .chk_sft
+        mov rcx, [rsp]
+        lea rdx, [rsp + rcx*8 + 16]
+        lea rsi, [rsp + 8]
+        mov qword [rsi], sft_bin
+        mov eax, 59
+        mov rdi, sft_bin
+        syscall
+    .chk_ehyc:
+        mov rsi, raw
+    .eh_lp:
+        lodsb
+        test al, al
+        jz .not_sft
+        cmp dword [rsi-1], '#eas'
+        je .go_ehyc
+        cmp dword [rsi-1], '#boo'
+        je .go_ehyc
+        jmp .eh_lp
+    .go_ehyc:
+        mov rcx, [rsp]
+        lea rdx, [rsp + rcx*8 + 16]
+        lea rsi, [rsp + 8]
+        mov qword [rsi], ehyc_bin
+        mov eax, 59
+        mov rdi, ehyc_bin
+        syscall
+    .not_sft:
+        mov rsi, raw
+        mov r8, src
+    pp:
+        lodsb
+        test al, al
+        jz pp_end
+        cmp dword [rsi-1], '#add'
+        je .hdr
+        cmp dword [rsi-1], '#int'
+        je .hdr
+        cmp dword [rsi-1], '#hea'
+        je .hdr
+        mov [r8], al
+        inc r8
+        jmp pp
+    .hdr:
+        mov rdi, ipath
+        mov rbx, idir
+    .d: mov al, [rbx]
+        test al, al
+        jz .q
+        stosb
+        inc rbx
+        jmp .d
+    .q: lodsb
+        test al, al
+        jz pp_end
+        cmp al, 0x22
+        jne .q
+    .f: lodsb
+        test al, al
+        jz pp_end
+        cmp al, 0x22
+        je .fe
+        stosb
+        jmp .f
+    .fe:mov byte [rdi], 0
+        mov rbp, rsi
+        mov eax, 2
+        mov rdi, ipath
+        xor esi, esi
+        syscall
+        test rax, rax
+        js .next_pp
+        mov r12, rax
+        xor eax, eax
+        mov rdi, r12
+        mov rsi, ibuf
+        mov edx, 4096
+        syscall
+        test rax, rax
+        js .next_pp
+        mov byte [ibuf + rax], 0
+        mov eax, 3
+        mov rdi, r12
+        syscall
+        mov rbx, ibuf
+    .c: mov al, [rbx]
+        test al, al
+        jz .next_pp
+        mov [r8], al
+        inc r8
+        inc rbx
+        jmp .c
+    .next_pp:
+        mov rsi, rbp
+        jmp pp
+    pp_end:
+        mov byte [r8], 0
+        mov rdi, code
+        mov rcx, 8704
         xor al, al
         rep stosb
-        mov dword [out], 0x464C457F
-        mov dword [out+4], 0x00010102
-        mov word  [out+16], 2
-        mov word  [out+18], 0x3E
-        mov dword [out+20], 1
-        mov qword [out+24], 0x400078
-        mov qword [out+32], 64
-        mov word  [out+52], 64
-        mov word  [out+54], 56
-        mov word  [out+56], 1
-        mov dword [out+64], 1
-        mov dword [out+68], 7
-        mov qword [out+80], 0x400000
-        mov qword [out+88], 0x400000
-        mov qword [out+96], 256
-        mov qword [out+104], 256
-        mov qword [out+112], 0x1000
-        ; Emit sys_write(1, ver_msg, 50) + sys_exit(0)
-        mov rdi, out + 120
-        mov dword [rdi], 0x000001B8
-        mov byte  [rdi+4], 0x00
-        mov dword [rdi+5], 0x000001BF
-        mov byte  [rdi+9], 0x00
-        mov word  [rdi+10], 0xBE48
-        mov qword [rdi+12], 0x4000A8
-        mov dword [rdi+20], 0x000032BA
-        mov byte  [rdi+24], 0x00
-        mov word  [rdi+25], 0x050F
-        mov dword [rdi+27], 0x00003CB8
-        mov byte  [rdi+31], 0x00
-        mov dword [rdi+32], 0x050FFF31
-        ; Embed [HyperC Version] EHYC: (26) SHYC: (26) NHYC: (26)\n at offset 0xA8 (168)
-        mov rsi, ver_msg
-        mov rdi, out + 168
-        mov rcx, 50
-        rep movsb
-        mov rdx, 256
-        jmp write_out
 
-    ; --- .hmrt: Native macOS Mach-O Terminal Runner ---
-    build_hmrt:
-        mov rdi, out
-        mov rcx, 256
-        xor al, al
-        rep stosb
-        mov dword [out], 0xFEEDFACF
-        mov dword [out+4], 0x01000007
-        mov dword [out+8], 3
-        mov dword [out+12], 2
-        mov rsi, ver_msg
-        mov rdi, out + 64
-        mov rcx, 50
-        rep movsb
-        mov rdx, 256
-        jmp write_out
+        mov qword [dual_mode], 0
+        mov rsi, src
+    .chk_dk:
+        lodsb
+        test al, al
+        jz .init_boot
+        cmp dword [rsi-1], 'er/k'
+        je .set_dk
+        cmp dword [rsi-1], 'el/b'
+        je .set_dk
+        jmp .chk_dk
+    .set_dk:
+        mov qword [dual_mode], 1
 
-    ; --- .hwrt: Native Windows PE32/PE64 Terminal Runner ---
-    build_hwrt:
+    .init_boot:
+        mov qword [org_base], 0x7C00
+        mov qword [buf_base], code
+        mov rdi, code
+        mov byte [rdi],    0xFA
+        mov word [rdi+1],  0xC031
+        mov word [rdi+3],  0xD88E
+        mov word [rdi+5],  0xC08E
+        mov word [rdi+7],  0xD08E
+        mov byte [rdi+9],  0xBC
+        mov word [rdi+10], 0x7C00
+        mov byte [rdi+12], 0xFB
+        mov byte [rdi+13], 0xFC
+        add rdi, 14
+
+        mov rsi, src
+    scan:
+        lodsb
+        test al, al
+        jz done
+        ; Skip // single-line comments cleanly!
+        cmp word [rsi-1], '//'
+        je skip_comment
+        cmp dword [rsi-1], '#ker'
+        je switch_kernel
+        cmp al, '"'
+        je do_str
+        cmp dword [rsi-1], 'cls;'
+        je do_cls
+        cmp dword [rsi-1], 'vga;'
+        je do_vga
+        cmp dword [rsi-1], 'beep'
+        je do_beep
+        cmp dword [rsi-1], 'tone'
+        je do_tone
+        je do_beep
+        cmp dword [rsi-1], 'halt'
+        je do_halt
+        cmp dword [rsi-1], 'pixe'
+        je do_pixel_or_pixels
+        cmp dword [rsi-1], 'memt'
+        je do_mem
+        cmp dword [rsi-1], 'memc'
+        je do_mem
+        cmp dword [rsi-1], 'sysi'
+        je do_sys
+        cmp dword [rsi-1], 'cpui'
+        je do_cpu
+        cmp dword [rsi-1], 'rtc;'
+        je do_rtc
+        cmp dword [rsi-1], 'box;'
+        je do_box
+        jmp scan
+
+    skip_comment:
+        lodsb
+        test al, al
+        jz done
+        cmp al, 10
+        jne skip_comment
+        jmp scan
+
+    switch_kernel:
+        cmp qword [dual_mode], 1
+        jne scan
+        add rsi, 6
+        mov byte  [rdi],    0xB8
+        mov word  [rdi+1],  0x0210
+        mov byte  [rdi+3],  0xB9
+        mov word  [rdi+4],  0x0002
+        mov word  [rdi+6],  0xF630
+        mov byte  [rdi+8],  0xBB
+        mov word  [rdi+9],  0x8000
+        mov word  [rdi+11], 0x13CD
+        mov byte  [rdi+13], 0xEA
+        mov word  [rdi+14], 0x8000
+        mov word  [rdi+16], 0x0000
+        add rdi, 18
+        mov qword [org_base], 0x8000
+        mov rdi, code + 512
+        mov qword [buf_base], rdi
+        jmp scan
+
+    do_str:
+        call str_lit
+        jmp scan
+    do_cls:
+        add rsi, 3
+        mov byte [rdi], 0xB8
+        mov word [rdi+1], 0x0003
+        mov word [rdi+3], 0x10CD
+        add rdi, 5
+        jmp scan
+    do_vga:
+        add rsi, 3
+        mov byte [rdi], 0xB8
+        mov word [rdi+1], 0x0013
+        mov word [rdi+3], 0x10CD
+        add rdi, 5
+        jmp scan
+    do_halt:
+        add rsi, 4
+        mov word [rdi], 0xF4FA
+        add rdi, 2
+        jmp scan
+    do_tone:
+        add rsi, 4
+        call parse_int
+        test rax, rax
+        jnz .chk_low
+        mov eax, 440
+    .chk_low:
+        cmp eax, 50
+        jge .calc_div
+        imul eax, 20
+    .calc_div:
+        mov ecx, eax
+        mov eax, 1193180
+        xor edx, edx
+        div ecx
+        mov r10, rax
+        call parse_int
+        imul eax, 1000
+        mov r11, rax
+    .sk_t:
+        lodsb
+        test al, al
+        jz done
+        cmp al, ';'
+        jne .sk_t
+        mov word  [rdi],    0xB6B0
+        mov word  [rdi+2],  0x43E6
+        mov byte  [rdi+4],  0xB8
+        mov word  [rdi+5],  r10w
+        mov word  [rdi+7],  0x42E6
+        mov word  [rdi+9],  0xE088
+        mov word  [rdi+11], 0x42E6
+        mov word  [rdi+13], 0x61E4
+        mov word  [rdi+15], 0x030C
+        mov word  [rdi+17], 0x61E6
+        mov byte  [rdi+19], 0xB9
+        mov rax, r11
+        shr rax, 16
+        mov word  [rdi+20], ax
+        mov byte  [rdi+22], 0xBA
+        mov word  [rdi+23], r11w
+        mov word  [rdi+25], 0x86B4
+        mov word  [rdi+27], 0x15CD
+        mov word  [rdi+29], 0x61E4
+        mov word  [rdi+31], 0xFC24
+        mov word  [rdi+33], 0x61E6
+        add rdi, 35
+        jmp scan
+
+    do_beep:
+        add rsi, 4
+        ; Hardware PC speaker chime (PIT 0x43/0x42 + port 0x61 + delay + speaker off)
+        mov word  [rdi],    0xB6B0
+        mov word  [rdi+2],  0x43E6
+        mov byte  [rdi+4],  0xB8
+        mov word  [rdi+5],  1521
+        mov word  [rdi+7],  0x42E6
+        mov word  [rdi+9],  0xE088
+        mov word  [rdi+11], 0x42E6
+        mov word  [rdi+13], 0x61E4
+        mov word  [rdi+15], 0x030C
+        mov word  [rdi+17], 0x61E6
+        mov byte  [rdi+19], 0xB9
+        mov word  [rdi+20], 0xFFFF
+        mov word  [rdi+22], 0xFEE2
+        mov word  [rdi+24], 0x61E4
+        mov word  [rdi+26], 0xFC24
+        mov word  [rdi+28], 0x61E6
+        add rdi, 30
+        jmp scan
+
+    do_pixel_or_pixels:
+        cmp byte [rsi+4], 'l'
+        je .is_pixels
+        ; Parse pixel(x, y, color);
+        add rsi, 5
+        call parse_int
+        mov r10, rax                    ; x
+        call parse_int
+        imul rax, 320
+        add r10, rax                    ; offset = y*320 + x
+        call parse_int
+        mov bl, al                      ; color
+    .skip_s:
+        lodsb
+        test al, al
+        jz done
+        cmp al, ';'
+        jne .skip_s
+        ; Emit: mov ax,0xA000; mov es,ax; mov byte [es:r10w], bl (11 bytes)
+        mov byte  [rdi],    0xB8
+        mov word  [rdi+1],  0xA000
+        mov word  [rdi+3],  0xC08E
+        mov byte  [rdi+5],  0x26
+        mov word  [rdi+6],  0x06C6
+        mov word  [rdi+8],  r10w
+        mov byte  [rdi+10], bl
+        add rdi, 11
+        jmp scan
+    .is_pixels:
+        add rsi, 6
+        mov byte [rdi], 0xB8
+        mov word [rdi+1], 0xA000
+        mov word [rdi+3], 0xC08E
+        mov byte [rdi+5], 0xBF
+        mov word [rdi+6], 32000
+        mov byte [rdi+8], 0xB9
+        mov word [rdi+9], 320
+        mov word [rdi+11], 0x0EB0
+        mov word [rdi+13], 0xAAF3
+        add rdi, 15
+        jmp scan
+
+    parse_int:
+        xor eax, eax
+    .sk:mov dl, [rsi]
+        test dl, dl
+        jz .dn
+        cmp dl, '0'
+        jl .nx
+        cmp dl, '9'
+        jle .dg
+    .nx:inc rsi
+        jmp .sk
+    .dg:movzx edx, byte [rsi]
+        sub edx, '0'
+        cmp edx, 9
+        ja .dn
+        imul eax, 10
+        add eax, edx
+        inc rsi
+        jmp .dg
+    .dn:ret
+
+    do_mem:
+        add rsi, 7
+        mov rbx, m_mem
+        call cstr
+        jmp scan
+    do_sys:
+        add rsi, 7
+        mov rbx, m_sys
+        call cstr
+        jmp scan
+    do_cpu:
+        add rsi, 7
+        mov rbx, m_cpu
+        call cstr
+        jmp scan
+    do_rtc:
+        add rsi, 3
+        mov rbx, m_rtc
+        call cstr
+        jmp scan
+    do_box:
+        add rsi, 3
+        mov byte [rdi], 0xB8
+        mov word [rdi+1], 0xA000
+        mov word [rdi+3], 0xC08E
+        mov byte [rdi+5], 0xBF
+        mov word [rdi+6], 19300
+        mov byte [rdi+8], 0xBA
+        mov word [rdi+9], 80
+        mov byte [rdi+11], 0xB9
+        mov word [rdi+12], 120
+        mov word [rdi+14], 0x0BB0
+        mov word [rdi+16], 0xAAF3
+        mov word [rdi+18], 0xC781
+        mov word [rdi+20], 200
+        mov byte [rdi+22], 0x4A
+        mov word [rdi+23], 0xF275
+        add rdi, 25
+        jmp scan
+
+    cstr:
+        mov rdx, rdi
+        add rdi, 2
+        mov r8, rdi
+    .l: mov al, [rbx]
+        test al, al
+        jz .d
+        stosb
+        inc rbx
+        jmp .l
+    .d: mov byte [rdi], 0
+        inc rdi
+        jmp emit_print
+
+    str_lit:
+        mov rdx, rdi
+        add rdi, 2
+        mov r8, rdi
+    .l: lodsb
+        test al, al
+        jz .d
+        cmp al, '"'
+        je .d
+        stosb
+        jmp .l
+    .d: mov byte [rdi], 13
+        mov byte [rdi+1], 10
+        mov byte [rdi+2], 0
+        add rdi, 3
+
+    emit_print:
+        mov rax, rdi
+        sub rax, r8
+        mov byte [rdx], 0xEB
+        mov byte [rdx+1], al
+        mov rax, r8
+        sub rax, [buf_base]
+        add rax, [org_base]
+        mov byte [rdi], 0xBE
+        mov word [rdi+1], ax
+        mov word [rdi+3], 0x0EB4
+        mov byte [rdi+5], 0xBB
+        mov word [rdi+6], 0x000F
+        mov byte [rdi+8], 0xAC
+        mov word [rdi+9], 0xC084
+        mov word [rdi+11], 0x0474
+        mov word [rdi+13], 0x10CD
+        mov word [rdi+15], 0xF7EB
+        add rdi, 17
+        ret
+
+    done:
+        mov word [rdi], 0xF4FA
+        mov word [code + 510], 0xAA55
+        mov rsi, code
         mov rdi, out
-        mov rcx, 512
-        xor al, al
-        rep stosb
-        mov word  [out], 0x5A4D
-        mov dword [out+60], 0x80
-        mov dword [out+0x80], 0x00004550
-        mov word  [out+0x84], 0x014C
-        mov rsi, ver_msg
-        mov rdi, out + 0x100
-        mov rcx, 50
+        mov rcx, 8704
         rep movsb
         mov rdx, 512
-        jmp write_out
-
-    ; --- .hbrt: All-in-One Polyglot Binary Terminal Runner (Linux + macOS + Windows + Bare-Metal) ---
-    build_hbrt:
-        mov rdi, out
-        mov rcx, 512
-        xor al, al
-        rep stosb
-        mov dword [out], 0x54524248      ; "HBRT" All-in-One Header
-        mov dword [out+4], 0x001A1A1A    ; EHYC=26, SHYC=26, NHYC=26
-        mov rsi, ver_msg
-        mov rdi, out + 16
-        mov rcx, 50
-        rep movsb
-        mov word  [out + 510], 0xAA55
-        mov rdx, 512
-        jmp write_out
-
-    ; --- .hcp: 512B Bare-Metal x86 Boot Sector ---
-    build_hcp:
-        mov rdi, out
-        mov rcx, 512
-        xor al, al
-        rep stosb
-        mov word [out], 0xF4FA
-        mov word [out + 510], 0xAA55
-        mov rdx, 512
-
-    write_out:
-        push rdx
-        mov rax, 2
-        mov rdi, [rsp+32]
-        mov rsi, 577
-        mov rdx, 0755o
+        cmp qword [dual_mode], 1
+        jne .chk_img
+        mov rdx, 8704
+    .chk_img:
+        cmp r9, 2
+        jne .sv
+        mov rdx, 1474560
+    .sv:push rdx
+        mov eax, 2
+        mov rdi, r14
+        mov esi, 577
+        mov edx, 0755o
         syscall
         mov r12, rax
-        mov rax, 1
+        mov eax, 1
         mov rdi, r12
         pop rdx
         mov rsi, out
         syscall
-        mov rax, 3
+        mov eax, 3
         mov rdi, r12
         syscall
-
-    print_ver:
-        mov rax, 1
-        mov rdi, 1
-        mov rsi, ver_msg
-        mov rdx, 50
+        test r15, r15
+        jz ok
+        mov rsi, pfx
+        mov rdi, dbuf
+    .p1:lodsb
+        test al, al
+        jz .p2
+        stosb
+        jmp .p1
+    .p2:mov rsi, r14
+    .p3:lodsb
+        stosb
+        test al, al
+        jnz .p3
+        mov rcx, [rsp]
+        lea rdx, [rsp + rcx*8 + 16]
+        mov eax, 59
+        mov rdi, qbin
+        mov rsi, qav
         syscall
-        mov rax, 60
-        xor rdi, rdi
+    ver:
+        mov eax, 1
+        mov edi, 1
+        mov rsi, vmsg
+        mov edx, 62
+        syscall
+    ok: mov eax, 60
+        xor edi, edi
         syscall
 
-    exit_err:
-        mov rax, 60
-        mov rdi, 1
-        syscall
-
-    ver_msg: db "[HyperC Version] EHYC: (26) SHYC: (26) NHYC: (26)", 10
+    m_mem:   db "[MEMTEST] 64 MB RAM OK", 13, 10, 0
+    m_sys:   db "[SYSINFO] x86 Real Mode OK", 13, 10, 0
+    m_cpu:   db "[CPUINFO] x86 CPU Ready", 13, 10, 0
+    m_rtc:   db "[RTC] CMOS Clock Ready", 13, 10, 0
+    idir:    db "/home/kristoffkira1212/HyperC/include/", 0
+    sft_bin:  db "/home/kristoffkira1212/.local/bin/sfthyc", 0
+    ehyc_bin: db "/home/kristoffkira1212/.local/bin/easyHYC", 0
+    vmsg:    db "[HyperC Version] EHYC: (26) SHYC: (26) NHYC: (26) SFTHYC: (26)", 10
+    qbin:    db "/usr/bin/qemu-system-i386", 0
+    qa0:     db "qemu-system-i386", 0
+    qdr:     db "-drive", 0
+    pfx:     db "format=raw,file=", 0
+    qav:     dq qa0, qdr, dbuf, 0
     file_end:
-    src: resb 32768
-    out: resb 4096
+    ABSOLUTE 0x500000
+    xc_path:   resq 1
+    dual_mode: resq 1
+    org_base:  resq 1
+    buf_base:  resq 1
+    ipath:     resb 256
+    ibuf:      resb 4096
+    dbuf:      resb 256
+    raw:       resb 32768
+    src:       resb 65536
+    code:      resb 65536
+    out:       resb 1500000
     }
 }

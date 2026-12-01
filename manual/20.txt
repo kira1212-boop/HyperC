@@ -1,5 +1,67 @@
-============================================================
-CH.2 [20/30] reboot; & halt;
-reboot; -> Warm x86 reset (0xFFFF:0x0000)
-halt; -> cli; hlt
-============================================================
+HYC(1)                  HyperC v26 Complete Reference                  HYC(1)
+
+NAME
+    Page 20/90 — 
+
+SYNOPSIS
+    #NightlyHYC | #easyHYC | #sourceHYC | #softwareHYC
+    See keyword syntax in DESCRIPTION and EXAMPLE below.
+
+DESCRIPTION
+    HYC(1)                  HyperC v26 Complete Reference                  HYC(1)
+    
+    NAME
+        Page 20/90 — CH.2 [20/40] POWER CONTROL: reboot; & halt;
+    
+    SYNOPSIS
+        #NightlyHYC | #easyHYC | #sourceHYC | #softwareHYC
+        See keyword syntax in DESCRIPTION and EXAMPLE below.
+    
+    DESCRIPTION
+        reboot; -> Warm reset (0xFFFF:0x0000) | halt; -> cli; hlt
+    
+    COMPLETE RUNNABLE EXAMPLE
+        // Save as example_20.hc and compile with hypc or sfthyc
+        #NightlyHYC
+        #easyHYC
+        U0 Main {
+            cls;
+            "Running HyperC v26 Manual Page 20 (CH.2 [20/40] POWER CONTROL: reboot; & halt;)";
+            memtest;
+            sysinfo;
+            cpuinfo;
+            rtc;
+        }
+    
+    COMPILER & RUNTIME INTERNALS
+        * Zero-dependency x86-64 static ELF64 compiler backend (~2.5 KB).
+        * Bare-metal targets emit raw 16-bit/32-bit/64-bit machine opcodes with
+          0xAA55 boot signature at offset 510 and optional 0x8000 stage-2 kernel.
+        * Native desktop targets emit raw Linux x86-64 syscalls and X11/XWayland
+          wire protocol packets over /tmp/.X11-unix/X0 with MIT-MAGIC-COOKIE-1.
+    
+    SEE ALSO
+        hxman --help | hxman --learn | hxman --sft | hxman --shyc | hxman --gui
+
+COMPLETE RUNNABLE EXAMPLE
+    // Save as example_20.hc and compile with hypc or sfthyc
+    #NightlyHYC
+    #easyHYC
+    U0 Main {
+        cls;
+        "Running HyperC v26 Manual Page 20 ()";
+        memtest;
+        sysinfo;
+        cpuinfo;
+        rtc;
+    }
+
+COMPILER & RUNTIME INTERNALS
+    * Zero-dependency x86-64 static ELF64 compiler backend (~2.5 KB).
+    * Bare-metal targets emit raw 16-bit/32-bit/64-bit machine opcodes with
+      0xAA55 boot signature at offset 510 and optional 0x8000 stage-2 kernel.
+    * Native desktop targets emit raw Linux x86-64 syscalls and X11/XWayland
+      wire protocol packets over /tmp/.X11-unix/X0 with MIT-MAGIC-COOKIE-1.
+
+SEE ALSO
+    hxman --help | hxman --learn | hxman --sft | hxman --shyc | hxman --gui

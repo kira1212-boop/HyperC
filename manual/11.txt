@@ -1,0 +1,28 @@
+HYC(1)                  HyperC v26 Complete Reference                  HYC(1)
+
+NAME
+    Page 11/90 [Chapter 2] — #easyHYC Video Modes (cls; & vga;)
+
+SYNOPSIS
+    cls;    // Switch to BIOS Text Mode 0x03 (80x25, 16 colors)
+    vga;    // Switch to BIOS Graphics Mode 0x13 (320x200, 256 colors)
+
+DESCRIPTION
+    cls; resets the display controller to 80x25 16-color text mode and clears
+    all characters. vga; switches the hardware into linear 320x200 256-color
+    graphics mode mapped at physical segment 0xA000 (64,000 bytes).
+
+COMPLETE RUNNABLE EXAMPLE
+    #NightlyHYC
+    #easyHYC
+    U0 Main {
+        cls;
+        "Text mode cleared! Entering 320x200 VGA Mode 13h...";
+        vga;
+        box;
+        pixels;
+    }
+
+COMPILER & HARDWARE INTERNALS
+    cls; emits: B8 03 00 CD 10  (mov ax, 0x0003; int 0x10)
+    vga; emits: B8 13 00 CD 10  (mov ax, 0x0013; int 0x10)

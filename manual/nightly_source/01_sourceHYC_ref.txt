@@ -1,0 +1,45 @@
+HYC(1)             #sourceHYC & #NightlyHYC Reference              HYC(1)
+
+NAME
+    #sourceHYC — Bare-Metal Assembly & Self-Hosted Compiler Backend
+
+SYNOPSIS
+    #sourceHYC
+    U0 Main { asm { BITS 16|32|64; ... } }
+
+DESCRIPTION
+    #sourceHYC compiles raw x86 assembly inside U0 Main { asm { ... } } directly
+    into standalone 512-byte boot sectors (.hcp), 1.44 MB floppy images (.img),
+    or statically linked Linux x86-64 ELF64 binaries (such as easyHYC_backend.hc).
+
+COMPLETE RUNNABLE EXAMPLE (Bare-Metal 16-Bit Boot Sector)
+    #sourceHYC
+    U0 Main {
+        asm {
+            BITS 16
+            org 0x7C00
+            cli
+            xor ax, ax
+            mov ds, ax
+            mov es, ax
+            mov ss, ax
+            mov sp, 0x7C00
+            sti
+
+            mov si, msg
+            mov ah, 0x0E
+            mov bx, 0x000E
+        .loop:
+            lodsb
+            test al, al
+            jz .halt
+            int 0x10
+            jmp .loop
+        .halt:
+            cli
+            hlt
+
+        msg: db "[#sourceHYC] Raw Assembly Booted!", 13, 10, 0
+        }
+    }
+    // Compile & Boot: hypc -c app.hc -o app.hcp --run

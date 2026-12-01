@@ -1,15 +1,27 @@
-================================================================
-[4/8] PS/2 MOUSE DRIVER & CUSTOM POINTER
-================================================================
-1. MOUSE CONFIGURATION & CURSOR LOOP:
-   vga;
-   mousedesign(x, y, color);   -> Set initial position & color
-   mousecursor;                -> Initialize PS/2 BIOS INT 15h
-                                  mouse packets & render cursor
-================================================================
+HYC(1)                  HyperC v26 Complete Reference                  HYC(1)
 
---- NEW CHAPTER: INTERACTIVE CURSOR & UI HIT-TESTING ---
-   Combine mousecursor; with window(), button(), and taskbar()
-   coordinates (320x200 screen space) to build interactive bare-metal
-   desktops with custom cursor colors and positions.
-================================================================
+NAME
+    Page 04/90 [Chapter 1] — Compiler CLI Flags & Execution Runner
+
+SYNOPSIS
+    hypc -c <file.hc> -o <out.img> --img --run
+    sfthyc -c <app.hc> -o <app.hlrt> --run
+
+DESCRIPTION
+    -c <input>   Specify HyperC source file (.hc)
+    -o <output>  Specify output binary, floppy image, or ELF64 executable
+    --bin        Output raw flat machine code binary
+    --img        Pad output to a standard 1,474,560-byte (1.44 MB) floppy image
+    --iso        Build bootable El Torito CD-ROM image via xorriso
+    --run        Execute immediately in QEMU (bare-metal) or natively (ELF64)
+
+COMPLETE RUNNABLE EXAMPLE
+    hypc -c $HOME/examples/full_single_os.hc -o $HOME/examples/os.img --img --run
+    sfthyc -c $HOME/examples/pong.hc -o $HOME/examples/pong.hlrt --run
+
+COMPILER & HARDWARE INTERNALS
+    hypc invokes execve(/usr/bin/qemu-system-i386) with format=raw,file=<out>
+    when --run is passed on bare-metal targets.
+
+SEE ALSO
+    hypc(1), sfthyc(1), HYCVER(1), hxman --help, hxman --search <keyword>

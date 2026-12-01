@@ -1,0 +1,52 @@
+HYC(1)          #NightlyHYC & #sourceHYC Complete Reference          HYC(1)
+
+ALL #NightlyHYC & #sourceHYC KEYWORDS & DIRECTIVES (10):
+  #NightlyHYC           -> Enable header directives & #bootloader/kernel mode
+  #sourceHYC            -> Enable raw 16/32/64-bit NASM assembly inside U0 Main
+  asm { ... }           -> Inline x86 assembly block compiled to machine code
+  #add "file.hch"       -> Expand .hch header from ~/HyperC/include/
+  #into "file.hch"      -> Inject .hch module into source stream
+  #header "file.hch"    -> Load .hch module prior to U0 Main
+  #bootloader/kernel    -> Split 1 .hc file into Stage 1 (0x7C00) + Stage 2 (0x8000)
+  #bootloader           -> Stage 1 512-byte boot sector section (0xAA55)
+  #kernel               -> Stage 2 8KB kernel section (auto INT 13h load + far jump)
+  #AFP #[Arch]          -> Target custom CPU architecture table (~/HyperC/afp/)
+
+EXAMPLE 1 — Single-File Bootloader + Kernel (#bootloader/kernel):
+  #NightlyHYC
+  #easyHYC
+  #bootloader/kernel
+
+  #bootloader
+  U0 Boot {
+      cls;
+      "[STAGE 1] 0x7C00 -> Loading Kernel to 0x8000...";
+      memtest;
+  }
+
+  #kernel
+  U0 Kernel {
+      "[STAGE 2] 0x8000 Active! Zero External Linker!";
+      sysinfo;
+      cpuinfo;
+      rtc;
+      tone(30, 200);
+      halt;
+  }
+  // Compile & Boot: hypc -c os.hc -o os.img --img --run
+
+EXAMPLE 2 — Raw 16-Bit Bare-Metal Assembly (#sourceHYC):
+  #sourceHYC
+
+  U0 Main {
+      asm {
+          BITS 16
+          org 0x7C00
+          mov ax, 0xB800
+          mov es, ax
+          mov word [es:0], 0x1F48
+          cli
+          hlt
+      }
+  }
+  // Compile & Boot: hypc -c raw.hc -o raw.hcp --run

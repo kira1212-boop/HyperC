@@ -1,0 +1,24 @@
+HYC(1)                  #softwareHYC Reference                   HYC(1)
+
+NAME
+    #softwareHYC — 50 Built-In System, Enterprise, Security Ring & Memory Keywords
+
+SYNOPSIS
+    sfthyc -c app.hc -o app.hlrt --run
+
+DESCRIPTION
+    1. Games & Graphics (10):
+       game_init; window_open; frame_clear; sprite_draw; tilemap_load;
+       physics_step; collide_box; audio_play; input_poll; vsync_swap;
+    2. Apps & UI Framework (10):
+       app_init; ui_box; ui_button; ui_label; ui_grid;
+       theme_dark; event_loop; dialog_msg; clipboard_set; app_exit;
+    3. Enterprise & Cloud (10):
+       net_socket; http_serve; json_parse; db_connect; db_query;
+       thread_spawn; mutex_lock; log_audit; env_load; metrics_emit;
+    4. Security Rings & Privilege Control (10):
+       ring_check; ring0_gate; ring1_drv; ring2_svc; ring3_drop;
+       cap_sandbox; sec_hash; sec_encrypt; acl_verify; zero_wipe;
+    5. Memory Management & Cross-Platform Libs (10):
+       mem_alloc; mem_free; mem_arena; mem_protect; gc_sweep;
+       lib_load; lib_sym; ffi_call; sys_linux; sys_win32;

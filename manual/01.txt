@@ -1,29 +1,29 @@
-================================================================
-[1/9] HYPER-C LANGUAGE OVERVIEW, DIRECTIVES & ONE-LINE OS
-================================================================
-HyperC is a bare-metal x86 programming language inspired by HolyC
-that compiles straight into raw 16-bit machine code (.hcp/.img)
-with ZERO C, ZERO NASM, and ZERO assembly dependencies.
+HYC(1)                  HyperC v26 Complete Reference                  HYC(1)
 
-1. ONE-LINE BOOTABLE OS SUPPORT:
-   #bootloader U0 Main { cls; typewriter; }
+NAME
+    Page 01/90 [Chapter 1] — HyperC v26 Self-Hosted Toolchain & Modes
 
-2. COMPILER, LINKER & MANUAL CLI:
-   hypc -c app.hc -o app.hcp --run        -> Compile & boot QEMU
-   hypc link.hcl --run                    -> Build & boot .hcl project
-   hypc -xc a.hch -xc b.hch -c app.hc     -> Multi-header compile
-   hxman --man 1..9                       -> Read manual pages 1-9
+SYNOPSIS
+    #easyHYC | #sourceHYC | #NightlyHYC | #softwareHYC | #AFP | #bootloader/kernel
+    hypc -c <source.hc> -o <output> [--bin|--img|--iso] [--run]
 
-3. PROGRAM DIRECTIVES:
-   #bootloader              -> Standalone 512-byte boot sector
-   #bootloader [kernel.hc]  -> 512B bootloader -> loads kernel.hc
-   #kernel                  -> Marks file as a 16-bit OS kernel
+DESCRIPTION
+    HyperC v26 is a 100% self-hosted systems and application programming language
+    compiled directly by a static x86-64 ELF64 binary (hypc / sfthyc) with zero
+    C runtime (libc), zero Python, and zero external dependencies.
 
---- NEW CHAPTER: sourceHYC vs easyHYC (BOTH LOW-LEVEL) ---
-   #sourceHYC -> Raw Low-Level HyperC + Direct x86 Assembly
-                 Explicit registers (ax, bx, es:di), asm { },
-                 BIOS interrupts (int 0x10/0x13/0x16), and db/dw.
-   #easyHYC   -> Streamlined Low-Level Bare-Metal HyperC
-                 Direct 16-bit machine-code emission to 0x7C00 /
-                 0x8000 / 0xA000 VRAM, PIT ports & BIOS services.
-================================================================
+COMPLETE RUNNABLE EXAMPLE
+    #NightlyHYC
+    #easyHYC
+    U0 Main {
+        cls;
+        "HyperC v26 Bare-Metal & Native Desktop Ready!";
+    }
+
+COMPILER & HARDWARE INTERNALS
+    Entry point: U0 Main { ... }
+    Bare-metal boot sector: 512 bytes loaded at physical 0x0000:0x7C00 (0xAA55).
+    Native desktop apps: Standalone static x86-64 ELF64 binary at vaddr 0x400000.
+
+SEE ALSO
+    hypc(1), sfthyc(1), HYCVER(1), hxman --help, hxman --search <keyword>

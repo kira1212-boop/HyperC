@@ -1,39 +1,37 @@
-================================================================
-[3/8] TIMING, PC SPEAKER AUDIO & HARDWARE CONTROL
-================================================================
-1. TIMING & DELAYS:
-   wait(ms);        -> BIOS INT 15h microsecond precision delay
-   cls;             -> Clear text screen (80x25 mode 03h)
-   halt;            -> Disable interrupts & halt CPU (cli; hlt)
-   reboot;          -> Cold BIOS reboot (jmp 0xFFFF:0x0000)
+HYC(1)                  HyperC v26 Complete Reference                  HYC(1)
 
-2. PC SPEAKER SOUND:
-   beep(freq, ms);  -> Program PIT Channel 2 (port 0x42/0x61)
-                       to play square-wave tones (20..20000 Hz)
-================================================================
+NAME
+    Page 03/90 [Chapter 1] — x86 Real-Mode Bare-Metal Memory Map
 
---- NEW CHAPTER: HARDWARE I/O, MEMORY & SYSTEM TELEMETRY ---
-   outb(port, val);    -> Direct x86 I/O port byte write
-   inb(port);          -> Direct x86 I/O port byte read
-   poke(addr, val);    -> Direct physical RAM byte write
-   peek(addr);         -> Direct physical RAM byte read
-   a20;                -> Enable Fast A20 gate (port 0x92)
-   rtc;                -> Read & print CMOS RTC time (INT 1Ah)
-   sysinfo;            -> Print x86 Real-Mode & VGA status
-   memcheck;           -> Verify 640KB base conventional RAM
-   cpuinfo;            -> Print active CPU operating mode
-   beep_melody;        -> Play 4-note PIT speaker chime
-   shutdown;           -> APM BIOS power-off (INT 15h AX=5307h)
-   panic;              -> Kernel panic message & CPU halt
-================================================================
+SYNOPSIS
+    0x0500-0x06FF : System scratch & math/IPC buffers
+    0x7C00-0x7DFF : Stage 1 #bootloader (512 bytes, 0xAA55)
+    0x8000-0x9FFF : Stage 2 #kernel (up to 8 KB)
+    0xA000:0x0000 : VGA Mode 13h 320x200 256-color framebuffer
+    0xB800:0x0000 : VGA Mode 03h 80x25 16-color text VRAM
 
---- NEW CHAPTER: BARE-METAL MATH ENGINE & RESULT PRINTER ---
-   math("type", "d1", "d2", "d3"); -> Bare-metal integer math
-      Supported types: "add", "sub", "mul", "div"
-      Stores 16-bit result directly at RAM address 0x0000:0x0680.
-   mathrprint;                     -> Prints the 16-bit result
-      stored at [0x0680] to the screen via BIOS INT 10h.
-   Example:
-      math("add", "120", "300", "80");
-      mathrprint;   // Prints 500
-================================================================
+DESCRIPTION
+    When booting on bare metal or QEMU without an OS, HyperC initializes DS,
+    ES, and SS to 0x0000 and sets the stack pointer SP to 0x7C00 so stack pushes
+    grow downward safely below the bootloader.
+
+COMPLETE RUNNABLE EXAMPLE
+    #sourceHYC
+    U0 Main {
+        asm {
+            BITS 16
+            org 0x7C00
+            mov ax, 0xB800
+            mov es, ax
+            mov word [es:0], 0x1F48  ; Bright white 'H' on blue background
+            cli
+            hlt
+        }
+    }
+
+COMPILER & HARDWARE INTERNALS
+    Prologue emitted by hypc: FA 31 C0 8E D8 8E C0 8E D0 BC 00 7C FB FC
+    (cli; xor ax,ax; mov ds,ax; mov es,ax; mov ss,ax; mov sp,0x7C00; sti; cld).
+
+SEE ALSO
+    hypc(1), sfthyc(1), HYCVER(1), hxman --help, hxman --search <keyword>

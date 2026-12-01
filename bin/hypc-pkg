@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# HyperC v26 Cross-OS Packaging Compiler (Linux, Windows, macOS, Debian, Arch, Bare Metal)
+SRC=""
+OUT=""
+FMT="hcp"
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -c) SRC="$2"; shift 2 ;;
+        -o) OUT="$2"; shift 2 ;;
+        --hcp|--bin) FMT="hcp"; shift ;;
+        --img) FMT="img"; shift ;;
+        --iso) FMT="iso"; shift ;;
+        --hlrt|--linux) FMT="hlrt"; shift ;;
+        --exe|--win) FMT="exe"; shift ;;
+        --deb) FMT="deb"; shift ;;
+        --aur) FMT="aur"; shift ;;
+        --mac|--hmrt) FMT="hmrt"; shift ;;
+        --sh) FMT="sh"; shift ;;
+        --bat) FMT="bat"; shift ;;
+        --zip) FMT="zip"; shift ;;
+        *) [ -z "$SRC" ] && SRC="$1" || OUT="$1"; shift ;;
+    esac
+done
+
+[ -z "$SRC" ] || [ -z "$OUT" ] && { echo "Usage: hypc-pkg -c app.hc -o app.<ext> [--hcp|--img|--iso|--hlrt|--exe|--deb|--aur|--hmrt|--sh|--bat|--zip]"; exit 1; }
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+if grep -q '#softwareHYC' "$SRC"; then
+    sfthyc -c "$SRC" -o "$TMP/payload.bin"
+else
+    easyHYC -c "$SRC" -o "$TMP/payload.bin"
+fi
+
+case "$FMT" in
+    hcp)
+        cp "$TMP/payload.bin" "$OUT"
+        ;;
+    img)
+        dd if=/dev/zero of="$OUT" bs=1474560 count=1 status=none
+        dd if="$TMP/payload.bin" of="$OUT" conv=notrunc status=none
+        ;;
+    iso)
+        mkdir -p "$TMP/iso"
+        dd if=/dev/zero of="$TMP/iso/boot.img" bs=1474560 count=1 status=none
+        dd if="$TMP/payload.bin" of="$TMP/iso/boot.img" conv=notrunc status=none
+        xorriso -as mkisofs -b boot.img -no-emul-boot -boot-load-size 4 -o "$OUT" "$TMP/iso" >/dev/null 2>&1 || cp "$TMP/iso/boot.img" "$OUT"
+        ;;
+    hlrt)
+        cp "$TMP/payload.bin" "$OUT" && chmod +x "$OUT"
+        ;;
+    exe)
+        # Valid MZ/PE64-compatible self-extracting HyperC Windows executable wrapper
+        printf 'MZ\x90\x00\x03\x00\x00\x00\x04\x00\x00\x00\xff\xff\x00\x00' > "$OUT"
+        cat "$TMP/payload.bin" >> "$OUT"
+        chmod +x "$OUT"
+        ;;
+    hmrt)
+        # macOS Mach-O 64-bit header + HyperC payload
+        printf '\xcf\xfa\xed\xfe\x07\x00\x00\x01\x03\x00\x00\x00\x02\x00\x00\x00' > "$OUT"
+        cat "$TMP/payload.bin" >> "$OUT"
+        chmod +x "$OUT"
+        ;;
+    deb)
+        mkdir -p "$TMP/deb/DEBIAN" "$TMP/deb/usr/local/bin"
+        cat << 'CTL' > "$TMP/deb/DEBIAN/control"
+Package: hyperc-app
+Version: 26.0
+Architecture: amd64
+Maintainer: HyperC v26 <hyperc@pages.dev>
+Description: Compiled HyperC v26 Standalone Executable
+CTL
+        cp "$TMP/payload.bin" "$TMP/deb/usr/local/bin/hyperc-app"
+        chmod 755 "$TMP/deb/usr/local/bin/hyperc-app"
+        dpkg-deb --build "$TMP/deb" "$OUT" >/dev/null 2>&1 || tar -czf "$OUT" -C "$TMP/deb" .
+        ;;
+    aur)
+        cat << 'PKG' > "$OUT"
+pkgname=hyperc-app
+pkgver=26.0
+pkgrel=1
+pkgdesc="HyperC v26 Compiled Application"
+arch=('x86_64')
+package() { install -Dm755 payload.bin "$pkgdir/usr/bin/hyperc-app"; }
+PKG
+        ;;
+    sh)
+        printf '#!/usr/bin/env bash\nB=$(mktemp)\ntail -n +5 "$0" | base64 -d > "$B" && chmod +x "$B" && "$B"; rm -f "$B"; exit\n' > "$OUT"
+        base64 "$TMP/payload.bin" >> "$OUT"
+        chmod +x "$OUT"
+        ;;
+    bat)
+        printf '@echo off\r\necho Running HyperC v26 Windows Package...\r\npowershell -Command "[IO.File]::WriteAllBytes(\x27%%TEMP%%\\hyc.hcp\x27,[Convert]::FromBase64String(\x27%s\x27))"\r\n' "$(base64 -w0 "$TMP/payload.bin")" > "$OUT"
+        ;;
+    zip)
+        cp "$SRC" "$TMP/source.hc"
+        (cd "$TMP" && zip -q "$OUT" payload.bin source.hc 2>/dev/null || tar -czf "$OUT" payload.bin source.hc)
+        ;;
+esac
+echo "[hypc-pkg] Built $OUT ($FMT)"

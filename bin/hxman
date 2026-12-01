@@ -1,13 +1,32 @@
-#!/usr/bin/env python3
-import os, sys
-d = os.path.expanduser("~/HyperC/manual")
-a = sys.argv[1:]
-show = lambda s, e: [print(open(f"{d}/{p:02d}.txt").read().rstrip()) for p in range(s, e+1) if os.path.isfile(f"{d}/{p:02d}.txt")]
-if "--ch" in a:
-    c = a[a.index("--ch")+1]
-    show(1,10) if c=="1" else show(11,20) if c=="2" else show(21,30)
-elif "--man" in a:
-    p = int(a[a.index("--man")+1])
-    show(p, p)
-else:
-    show(1, 30)
+#!/usr/bin/env bash
+d="$HOME/HyperC/manual"
+
+show() {
+    if [ -t 1 ] && command -v less >/dev/null 2>&1; then less -R; else cat; fi
+}
+
+case "$1" in
+    --ns|--shyc|--nightly)
+        cat "$d/nightly_source"/*.txt | show
+        ;;
+    --sft|--software)
+        cat "$d/software"/*.txt | show
+        ;;
+    --search)
+        grep -i -C 2 --color=auto "${2:-HyperC}" "$HOME/HyperC/HyperCLearn/guide.txt" "$d/cheatsheet.txt" "$d/kids_guide.txt" "$d/llm_spec.txt" "$d/easyHYC_keywords_examples.txt" "$d"/[0-9]*.txt "$d/nightly_source"/*.txt "$d/software"/*.txt 2>/dev/null | show
+        ;;
+    --all)
+        cat "$HOME/HyperC/HyperCLearn/guide.txt" "$d/cheatsheet.txt" "$d/kids_guide.txt" "$d/llm_spec.txt" "$d/easyHYC_keywords_examples.txt" "$d"/[0-9]*.txt "$d/nightly_source"/*.txt "$d/software"/*.txt 2>/dev/null | show
+        ;;
+    --help|-h)
+        echo "HyperC v26 Complete Manuals (hxman):"
+        echo "  hxman                  Original #easyHYC manual + complete keyword examples"
+        echo "  hxman --ns             #NightlyHYC & #sourceHYC complete manual"
+        echo "  hxman --sft            #softwareHYC complete manual (GUI, games & 50 keywords)"
+        echo "  hxman --search <word>  Search any keyword or example across all manuals"
+        echo "  hxman --all            Read every manual combined"
+        ;;
+    *)
+        cat "$HOME/HyperC/HyperCLearn/guide.txt" "$d/cheatsheet.txt" "$d/kids_guide.txt" "$d/llm_spec.txt" "$d/easyHYC_keywords_examples.txt" "$d"/[0-9]*.txt 2>/dev/null | show
+        ;;
+esac

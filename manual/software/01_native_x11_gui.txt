@@ -1,0 +1,26 @@
+HYC(1)                  #softwareHYC Reference                   HYC(1)
+
+NAME
+    #softwareHYC — Pure Native X11/Wayland Windows & 3D Wireframe Cube
+
+SYNOPSIS
+    #softwareHYC
+    U0 Main {
+        window("Your Custom Window Title");
+        cube;
+    }
+
+DESCRIPTION
+    #softwareHYC compiles directly into a standalone static Linux x86-64 ELF64
+    executable (.hlrt) with ZERO Python, ZERO C, ZERO libX11, and ZERO QEMU.
+    It connects directly to /tmp/.X11-unix/X0 (or abstract X0), authenticates via
+    MIT-MAGIC-COOKIE-1 from $XAUTHORITY, creates a 640x480 window (CreateWindow),
+    sets WM_NAME, and draws a 12-edge 3D perspective wireframe cube (PolySegment).
+
+COMPLETE RUNNABLE EXAMPLE
+    #softwareHYC
+    U0 Main {
+        window("HyperC v26 Native Desktop Window!");
+        cube;
+    }
+    // Compile & Run: sfthyc -c app.hc -o app.hlrt --run

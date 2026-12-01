@@ -1,0 +1,41 @@
+HYC(1)             #sourceHYC & #NightlyHYC Reference              HYC(1)
+
+NAME
+    #NightlyHYC — Header Directives (#add/#into/#header) & #bootloader/kernel
+
+SYNOPSIS
+    #NightlyHYC
+    #add "<module.hch>" | #into "<module.hch>" | #header "<module.hch>"
+    #bootloader/kernel  ->  #bootloader U0 Boot { ... }  #kernel U0 Kernel { ... }
+
+DESCRIPTION
+    1. Header Directives: #add, #into, and #header expand modular .hch files
+       from ~/HyperC/include/ (memtest.hch, vga.hch, cpuinfo.hch, rtc.hch,
+       box.hch, pixels.hch, every.hch) prior to compilation.
+    2. Single-File Dual-Stage OS (#bootloader/kernel): Splits one .hc file into
+       Stage 1 (#bootloader, 512B at 0x7C00) and Stage 2 (#kernel, 8KB at 0x8000).
+       At #kernel, hypc automatically emits BIOS INT 13h sector loading and
+       far jumps to 0x0000:0x8000 with zero external linker scripts.
+
+COMPLETE RUNNABLE EXAMPLE (Single-File Bootloader + Kernel)
+    #NightlyHYC
+    #easyHYC
+    #bootloader/kernel
+
+    #bootloader
+    U0 Boot {
+        cls;
+        "[STAGE 1] 0x7C00 -> Loading Kernel to 0x8000...";
+        memtest;
+    }
+
+    #kernel
+    U0 Kernel {
+        "[STAGE 2] 0x8000 Active! Zero External Linker!";
+        sysinfo;
+        cpuinfo;
+        rtc;
+        tone(30, 200);
+        halt;
+    }
+    // Compile & Boot: hypc -c os.hc -o os.img --img --run
