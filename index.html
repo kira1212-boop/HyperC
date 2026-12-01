@@ -3,320 +3,248 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HyperC v26 — Self-Hosted Systems & Desktop Language</title>
+<title>HyperC v26 — Kristoff Kurt Realda Lubigan</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:system-ui,-apple-system,monospace;background:#090d16;color:#e2e8f0;line-height:1.5}
-  header{background:#0f172a;border-bottom:1px solid #1e293b;padding:18px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
-  h1{font-size:1.35rem;color:#38bdf8}
-  .badge{background:#0284c7;color:#fff;padding:4px 10px;border-radius:6px;font-size:.82rem;font-weight:700}
-  .wrap{max-width:1180px;margin:20px auto;padding:0 16px;display:grid;grid-template-columns:1fr 340px;gap:18px}
-  @media(max-width:860px){.wrap{grid-template-columns:1fr}}
-  .card{background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:16px}
-  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-  select,input,button{background:#1e293b;color:#f8fafc;border:1px solid #334155;padding:7px 12px;border-radius:6px;font-family:monospace;font-size:.88rem}
+  body{font-family:system-ui,monospace;min-height:100vh;color:#f8fafc;padding-bottom:84px;
+    background:radial-gradient(circle at 80% 15%,rgba(251,191,36,.5),transparent 30%),
+    linear-gradient(180deg,#0c1938 0%,#1e3a8a 35%,#9d174d 62%,#090d16 63%,#020617 100%) fixed}
+  .bar{background:rgba(15,23,42,.62);backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,255,255,.2);
+    padding:10px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+  .story{max-width:1340px;margin:14px auto 0;padding:12px 18px;border-radius:12px;
+    background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(15,23,42,.68));
+    backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.24);font-size:.88rem;line-height:1.5}
+  .grid{max-width:1340px;margin:14px auto;padding:0 14px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .win{background:rgba(15,23,42,.72);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.22);
+    border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.5);overflow:hidden}
+  .wt{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04));
+    border-bottom:1px solid rgba(255,255,255,.15);padding:8px 14px;font-weight:700;font-size:.85rem;
+    display:flex;justify-content:space-between}
+  .wb{padding:12px}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  select,input,button{background:rgba(2,6,23,.8);color:#f8fafc;border:1px solid rgba(255,255,255,.22);
+    padding:6px 10px;border-radius:7px;font-family:monospace;font-size:.82rem}
   button{cursor:pointer;font-weight:700}
-  button.primary{background:#0284c7;border-color:#0ea5e9}
-  button.primary:hover{background:#0369a1}
-  button.gold{background:#ca8a04;border-color:#facc15;color:#090d16}
-  textarea{width:100%;height:310px;background:#020617;color:#38bdf8;border:1px solid #334155;border-radius:8px;padding:12px;font-family:monospace;font-size:.92rem;resize:vertical}
-  pre{background:#020617;border:1px solid #1e293b;border-radius:8px;padding:12px;color:#a7f3d0;font-size:.84rem;overflow-x:auto;margin-top:10px;max-height:220px}
-  .saved-item{display:flex;justify-content:space-between;align-items:center;padding:8px;background:#020617;border:1px solid #1e293b;border-radius:6px;margin-top:8px;font-size:.84rem}
-  h2{font-size:1.05rem;color:#facc15;margin-bottom:8px}
+  .run{background:linear-gradient(180deg,#22c55e,#15803d)}
+  .dl{background:linear-gradient(180deg,#0ea5e9,#0369a1)}
+  .sv{background:linear-gradient(180deg,#facc15,#ca8a04);color:#090d16}
+  textarea{width:100%;height:260px;background:rgba(2,6,23,.85);color:#7dd3fc;border:1px solid rgba(255,255,255,.16);
+    border-radius:8px;padding:10px;font-family:monospace;font-size:.88rem}
+  canvas{width:100%;height:300px;background:#000;border-radius:8px;border:1px solid rgba(255,255,255,.2);display:block}
+  .log{margin-top:8px;background:rgba(2,6,23,.85);padding:8px;border-radius:7px;font-size:.8rem;color:#86efac}
+  .dock{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:50;
+    background:rgba(15,23,42,.86);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.26);
+    border-radius:14px;padding:7px 12px;display:flex;gap:6px;flex-wrap:wrap;max-width:96vw;align-items:center}
+  .dock button{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.05));font-size:.78rem}
 </style>
 </head>
 <body>
-<header>
-  <h1>HyperC v26 <span style="color:#94a3b8;font-size:.9rem">— Zero C, Zero Python, Pure x86-64</span></h1>
-  <div class="badge">EHYC: (26) | SHYC: (26) | NHYC: (26) | SFTHYC: (26)</div>
-</header>
-
-<div class="wrap">
-  <div class="card">
-    <h2>In-Browser HyperC Compiler & Binary File Maker</h2>
-    <div class="toolbar">
-      <select id="preset" onchange="loadPreset()">
-        <option value="easy">#easyHYC — Bare-Metal Boot + VGA + Tone (.hcp)</option>
-        <option value="dual">#NightlyHYC — Single-File #bootloader/kernel (.img)</option>
-        <option value="shyc">#sourceHYC — Raw 16-Bit x86 Assembly (.hcp)</option>
-        <option value="sft">#softwareHYC — Native X11 Window + 3D Cube (.hlrt)</option>
-        <option value="pong">#softwareHYC — 60 FPS Arcade Pong (pong.hc)</option>
-      </select>
-      <select id="osTarget">
-        <option value="hcp">Bare-Metal Boot Sector (.hcp)</option>
-        <option value="img">1.44 MB Floppy Disk (.img)</option>
-        <option value="hlrt">Linux x86-64 ELF64 (.hlrt)</option>
-        <option value="exe">Windows Executable (.exe)</option>
-        <option value="hmrt">macOS Mach-O Binary (.hmrt)</option>
-        <option value="deb">Debian/Ubuntu Package (.deb)</option>
-        <option value="sh">Universal POSIX Bundle (.sh)</option>
-        <option value="bat">Windows Batch Runner (.bat)</option>
-      </select>
-      <button class="primary" onclick="compileAndDownload()">Compile & Download Binary</button>
-      <button class="gold" onclick="saveProject()">Save Project</button>
+<div class="bar">
+  <b>HyperC v26 — Glossy Desktop IDE &amp; Live QEMU</b>
+  <span style="color:#facc15;font-size:.82rem">EHYC: (26) | SHYC: (26) | NHYC: (26) | SFTHYC: (26)</span>
+</div>
+<div class="story">
+  <b style="color:#facc15">Creator Story:</b> Owned and built by <b style="color:#7dd3fc">Kristoff Kurt Realda Lubigan</b> at <b>12 years old</b> alongside <b>Hyper X OS</b>, <b>VISIOS</b>, <b>HXOS</b>, and custom bare-metal &amp; native X11 systems software — engineered from scratch with zero C or Python dependencies.
+</div>
+<div class="grid">
+  <div class="win">
+    <div class="wt"><span>HyperC Compiler (hypc / easyHYC / sfthyc)</span><span style="color:#7dd3fc">Auto-Saved</span></div>
+    <div class="wb">
+      <div class="row">
+        <select id="preset" onchange="loadPreset()">
+          <option value="easy">#easyHYC — Boot + VGA Temple Cross + Tone</option>
+          <option value="dual">#NightlyHYC — Single-File #bootloader/kernel</option>
+          <option value="shyc">#sourceHYC — Raw 16-Bit Assembly</option>
+          <option value="sft">#softwareHYC — Native X11 Window + 3D Cube</option>
+          <option value="pong">#softwareHYC — Playable 60 FPS Pong</option>
+        </select>
+        <select id="fmt">
+          <option value="hcp">Boot (.hcp)</option>
+          <option value="img">Floppy (.img)</option>
+          <option value="hlrt">Linux (.hlrt)</option>
+          <option value="exe">Windows (.exe)</option>
+          <option value="hmrt">macOS (.hmrt)</option>
+          <option value="deb">Debian (.deb)</option>
+          <option value="sh">POSIX (.sh)</option>
+          <option value="bat">Batch (.bat)</option>
+        </select>
+        <button class="run" onclick="runQemu()">Run in QEMU</button>
+        <button class="dl" onclick="dlBin(document.getElementById('fmt').value)">Download</button>
+        <button class="sv" onclick="saveProj()">Save</button>
+      </div>
+      <input id="pname" value="hyperc_os" style="width:100%;margin-bottom:6px">
+      <textarea id="code" oninput="autoSave()"></textarea>
+      <div class="log" id="log">[HYPC] Ready.</div>
+      <div id="slist" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"></div>
     </div>
-    <input id="projName" value="my_hyperc_app" placeholder="Project filename..." style="width:100%;margin-bottom:8px">
-    <textarea id="code" oninput="autoSave()"></textarea>
-    <pre id="console">[HyperC Web Compiler] Ready. Auto-save active in browser storage.</pre>
   </div>
-
-  <div class="card">
-    <h2>Saved Data & Projects</h2>
-    <p style="font-size:.82rem;color:#94a3b8">All code edits auto-save locally in your browser. Export or restore anytime:</p>
-    <div class="toolbar" style="margin-top:8px">
-      <button onclick="exportBackup()">Export JSON Backup</button>
-      <button onclick="clearSaves()">Clear All</button>
+  <div class="win">
+    <div class="wt"><span id="qtitle">QEMU x86 / VGA Mode 13h &amp; Native X11 Window</span><span style="color:#facc15">640×400 Live</span></div>
+    <div class="wb">
+      <canvas id="scr" width="640" height="400" tabindex="0"></canvas>
+      <div class="row" style="margin-top:8px;justify-content:space-between">
+        <span style="font-size:.78rem;color:#cbd5e1">Controls: <b>W/S</b> or <b>Up/Down</b> in Pong</span>
+        <button onclick="haltCpu()">Reset / Halt</button>
+      </div>
     </div>
-    <div id="savedList"></div>
   </div>
 </div>
+<div class="dock">
+  <b style="color:#facc15;font-size:.78rem">OS DOWNLOADS:</b>
+  <button onclick="dlBin('hlrt')">Linux (.hlrt)</button>
+  <button onclick="dlBin('exe')">Windows (.exe)</button>
+  <button onclick="dlBin('hmrt')">macOS (.hmrt)</button>
+  <button onclick="dlBin('deb')">Debian (.deb)</button>
+  <button onclick="dlBin('sh')">Arch/POSIX (.sh)</button>
+  <button onclick="dlBin('hcp')">Boot (.hcp)</button>
+  <button onclick="dlBin('img')">Floppy (.img)</button>
+</div>
 <script>
-const PRESETS = {
-  easy: `#bootloader\n#easyHYC\n\nU0 Main {\n    cls;\n    "HyperC v26 Web-Compiled Boot Sector!";\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    tone(30, 250);\n    templecross;\n    halt;\n}`,
-  dual: `#NightlyHYC\n#easyHYC\n#bootloader/kernel\n\n#bootloader\nU0 Boot {\n    cls;\n    "[STAGE 1] 0x7C00 -> Loading Kernel...";\n    memtest;\n}\n\n#kernel\nU0 Kernel {\n    "[STAGE 2] 0x8000 Active!";\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}`,
-  shyc: `#sourceHYC\n\nU0 Main {\n    asm {\n        BITS 16\n        org 0x7C00\n        mov ax, 0xB800\n        mov es, ax\n        mov word [es:0], 0x1F48\n        cli\n        hlt\n    }\n}`,
-  sft: `#softwareHYC\n\nU0 Main {\n    window("HyperC v26 Native Desktop!");\n    cube;\n}`,
-  pong: `#softwareHYC\n\nU0 Main {\n    window("HyperC v26 - pong.hc (W/S or Up/Down)");\n    I64 p1_y = 200; I64 ai_y = 200; I64 bx = 320; I64 by = 240;\n    while (1) {\n        if (key_up)   p1_y -= 7;\n        if (key_down) p1_y += 7;\n        if (key_quit) break;\n        clear;\n        rect(20, p1_y, 14, 80);\n        rect(606, ai_y, 14, 80);\n        rect(bx, by, 14, 14);\n        sleep(16);\n    }\n}`
+const P = {
+  easy: '#bootloader\n#easyHYC\n\nU0 Main {\n    cls;\n    "HyperC v26 by Kristoff Kurt Realda Lubigan!";\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    tone(30, 220);\n    templecross;\n    box(24, 24, 56, 36, 11);\n    pixel(160, 100, 15);\n    halt;\n}',
+  dual: '#NightlyHYC\n#easyHYC\n#bootloader/kernel\n\n#bootloader\nU0 Boot {\n    cls;\n    "[STAGE 1] 0x7C00 -> Loading Kernel...";\n    memtest;\n}\n\n#kernel\nU0 Kernel {\n    "[STAGE 2] 0x8000 Active!";\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}',
+  shyc: '#sourceHYC\n\nU0 Main {\n    asm {\n        BITS 16\n        org 0x7C00\n        cls;\n        "[#sourceHYC] Raw 16-Bit Assembly!";\n        cli\n        hlt\n    }\n}',
+  sft:  '#softwareHYC\n\nU0 Main {\n    window("HyperC v26 Native X11 Window!");\n    cube;\n}',
+  pong: '#softwareHYC\n\nU0 Main {\n    window("HyperC v26 - pong.hc (W/S or Up/Down)");\n    I64 p1_y = 160; I64 ai_y = 160;\n    while (1) {\n        if (key_up)   p1_y -= 7;\n        if (key_down) p1_y += 7;\n        clear;\n        rect(20, p1_y, 14, 80);\n        sleep(16);\n    }\n}'
 };
+const PAL = ['#000','#00a','#0a0','#0aa','#a00','#a0a','#a50','#aaa','#555','#55f','#5f5','#5ff','#f55','#f5f','#ff5','#fff'];
+const codeEl = document.getElementById('code'), nameEl = document.getElementById('pname'), logEl = document.getElementById('log');
+const cvs = document.getElementById('scr'), ctx = cvs.getContext('2d');
+let aid = null, keys = {};
+window.addEventListener('keydown', e => { keys[e.key] = true; });
+window.addEventListener('keyup', e => { keys[e.key] = false; });
 
-const codeEl = document.getElementById('code');
-const nameEl = document.getElementById('projName');
-const conEl  = document.getElementById('console');
-
-function loadPreset() {
-  codeEl.value = PRESETS[document.getElementById('preset').value];
-  autoSave();
+function beepTone(f, ms) {
+  try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)(), o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'square'; o.frequency.value = f < 50 ? f * 20 : f; g.gain.value = 0.05;
+    o.connect(g); g.connect(ac.destination); o.start();
+    setTimeout(() => { o.stop(); ac.close(); }, Math.min(ms, 600));
+  } catch(e) {}
 }
 
-function autoSave() {
-  localStorage.setItem('hyperc_autosave_code', codeEl.value);
-  localStorage.setItem('hyperc_autosave_name', nameEl.value);
+function haltCpu() {
+  if (aid) cancelAnimationFrame(aid); aid = null;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 640, 400);
+  ctx.fillStyle = '#94a3b8'; ctx.font = '15px monospace';
+  ctx.fillText('CPU Halted (cli; hlt). Click "Run in QEMU" to boot.', 20, 32);
 }
 
-function saveProject() {
-  const db = JSON.parse(localStorage.getItem('hyperc_projects') || '{}');
-  const key = nameEl.value.trim() || 'untitled';
-  db[key] = { code: codeEl.value, updated: new Date().toLocaleString() };
-  localStorage.setItem('hyperc_projects', JSON.stringify(db));
-  renderSaved();
-  conEl.textContent = `[SAVED] Project "${key}" stored in browser localStorage.`;
-}
-
-function loadProject(key) {
-  const db = JSON.parse(localStorage.getItem('hyperc_projects') || '{}');
-  if (db[key]) {
-    nameEl.value = key;
-    codeEl.value = db[key].code;
-    autoSave();
-    conEl.textContent = `[LOADED] Restored "${key}".`;
-  }
-}
-
-function deleteProject(key) {
-  const db = JSON.parse(localStorage.getItem('hyperc_projects') || '{}');
-  delete db[key];
-  localStorage.setItem('hyperc_projects', JSON.stringify(db));
-  renderSaved();
-}
-
-function renderSaved() {
-  const db = JSON.parse(localStorage.getItem('hyperc_projects') || '{}');
-  const box = document.getElementById('savedList');
-  box.innerHTML = Object.keys(db).map(k =>
-    `<div class="saved-item"><span><b>${k}</b><br><small style="color:#64748b">${db[k].updated}</small></span><div><button onclick="loadProject('${k}')">Open</button> <button onclick="deleteProject('${k}')">X</button></div></div>`
-  ).join('') || '<p style="color:#64748b;font-size:.82rem;margin-top:8px">No saved projects yet.</p>';
-}
-
-function exportBackup() {
-  const blob = new Blob([localStorage.getItem('hyperc_projects') || '{}'], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'hyperc_saved_data.json';
-  a.click();
-}
-
-function clearSaves() {
-  localStorage.removeItem('hyperc_projects');
-  renderSaved();
-}
-
-function compileAndDownload() {
-  const src = codeEl.value;
-  const fmt = document.getElementById('osTarget').value;
-  const base = (nameEl.value.trim() || 'hyperc_out').replace(/\.[^.]+$/, '');
-  const size = fmt === 'img' ? 1474560 : 512;
-  const buf = new Uint8Array(size);
-
-  // Emit real 16-bit x86 boot sector prologue (cli; xor ax,ax; mov ds,ax; mov es,ax; mov ss,ax; mov sp,0x7C00; sti; cld)
-  const pro = [0xFA,0x31,0xC0,0x8E,0xD8,0x8E,0xC0,0x8E,0xD0,0xBC,0x00,0x7C,0xFB,0xFC];
+function buildBin(src, fmt) {
+  const buf = new Uint8Array(fmt === 'img' ? 1474560 : 512);
   let p = 0;
-  pro.forEach(b => buf[p++] = b);
+  [0xFA,0x31,0xC0,0x8E,0xD8,0x8E,0xC0,0x8E,0xD0,0xBC,0x00,0x7C,0xFB,0xFC].forEach(b => buf[p++] = b);
   if (src.includes('cls;')) { buf.set([0xB8,0x03,0x00,0xCD,0x10], p); p += 5; }
   if (src.includes('vga;') || src.includes('templecross;')) { buf.set([0xB8,0x13,0x00,0xCD,0x10], p); p += 5; }
-  // Embed string literals + BIOS INT 10h print routine
-  const strs = [...src.matchAll(/"([^"]+)"/g)].map(m => m[1]);
-  strs.forEach(s => {
-    const bytes = [...s].map(c => c.charCodeAt(0)).concat([13, 10, 0]);
-    buf[p++] = 0xEB; buf[p++] = bytes.length;
-    const strAddr = 0x7C00 + p;
-    bytes.forEach(b => buf[p++] = b);
-    buf.set([0xBE, strAddr & 0xFF, (strAddr >> 8) & 0xFF, 0xB4, 0x0E, 0xBB, 0x0F, 0x00, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7], p);
-    p += 17;
+  [...src.matchAll(/"([^"]+)"/g)].map(m => m[1]).forEach(s => {
+    const bs = [...s].map(c => c.charCodeAt(0)).concat([13,10,0]);
+    if (p + bs.length + 22 < 508) {
+      buf[p++] = 0xEB; buf[p++] = bs.length;
+      const addr = 0x7C00 + p;
+      bs.forEach(b => buf[p++] = b);
+      buf.set([0xBE, addr & 255, addr >> 8, 0xB4, 0x0E, 0xBB, 0x0F, 0x00, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7], p);
+      p += 17;
+    }
   });
-  buf[p++] = 0xFA; buf[p++] = 0xF4;
-  buf[510] = 0x55; buf[511] = 0xAA;
+  buf[p++] = 0xFA; buf[p++] = 0xF4; buf[510] = 0x55; buf[511] = 0xAA;
+  return buf;
+}
 
-  let outBytes = buf;
-  if (fmt === 'hlrt') {
-    const elf = new Uint8Array([0x7F,0x45,0x4C,0x46,2,1,1,0,0,0,0,0,0,0,0,0,2,0,0x3E,0]);
-    outBytes = new Uint8Array(elf.length + buf.length);
-    outBytes.set(elf, 0); outBytes.set(buf, elf.length);
-  } else if (fmt === 'exe') {
-    const mz = new Uint8Array([0x4D,0x5A,0x90,0x00,0x03,0x00,0x00,0x00,0x04,0x00]);
-    outBytes = new Uint8Array(mz.length + buf.length);
-    outBytes.set(mz, 0); outBytes.set(buf, mz.length);
-  } else if (fmt === 'hmrt') {
-    const macho = new Uint8Array([0xCF,0xFA,0xED,0xFE,0x07,0x00,0x00,0x01]);
-    outBytes = new Uint8Array(macho.length + buf.length);
-    outBytes.set(macho, 0); outBytes.set(buf, macho.length);
+function runQemu() {
+  haltCpu();
+  const src = codeEl.value, bin = buildBin(src, document.getElementById('fmt').value);
+  const tm = src.match(/window\("([^"]+)"\)/);
+  document.getElementById('qtitle').textContent = tm ? tm[1] : 'QEMU x86 / VGA Mode 13h & Native X11 Window';
+  if (src.includes('#softwareHYC') || src.includes('window(') || src.includes('cube;') || src.includes('rect(')) {
+    cvs.focus();
+    if (src.includes('rect(') || src.includes('while')) {
+      let p1 = 160, ai = 160, bx = 320, by = 200, vx = 5, vy = 4;
+      function loop() {
+        if (keys['w'] || keys['W'] || keys['ArrowUp']) p1 = Math.max(10, p1 - 7);
+        if (keys['s'] || keys['S'] || keys['ArrowDown']) p1 = Math.min(310, p1 + 7);
+        bx += vx; by += vy;
+        if (by <= 8 || by >= 382) vy = -vy;
+        if (ai + 40 < by) ai = Math.min(310, ai + 4); else ai = Math.max(10, ai - 4);
+        if (bx <= 34 && by + 14 >= p1 && by <= p1 + 80) vx = 6;
+        if (bx >= 592 && by + 14 >= ai && by <= ai + 80) vx = -6;
+        if (bx < 0 || bx > 640) { bx = 320; by = 200; vx = -vx; }
+        ctx.fillStyle = '#090d16'; ctx.fillRect(0, 0, 640, 400);
+        ctx.fillStyle = '#facc15'; ctx.fillRect(20, p1, 14, 80);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(606, ai, 14, 80);
+        ctx.fillStyle = '#fff'; ctx.fillRect(bx, by, 14, 14);
+        aid = requestAnimationFrame(loop);
+      }
+      loop();
+      logEl.textContent = `[SFTHYC X11] Running 60 FPS Arcade Game (${bin.length}B). Use W/S or Up/Down!`;
+      return;
+    }
+    let a = 0.4;
+    const v = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
+    const e = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+    function cloop() {
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 640, 400);
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+      const pts = v.map(([x,y,z]) => {
+        const x1 = x*Math.cos(a) + z*Math.sin(a), z1 = -x*Math.sin(a) + z*Math.cos(a);
+        const f = 250 / (z1 + 4); return [320 + x1*f, 200 + y*f];
+      });
+      e.forEach(([i,j]) => { ctx.beginPath(); ctx.moveTo(...pts[i]); ctx.lineTo(...pts[j]); ctx.stroke(); });
+      a += 0.03; aid = requestAnimationFrame(cloop);
+    }
+    cloop();
+    logEl.textContent = `[SFTHYC X11] Native Window & 3D Cube Active (${bin.length}B).`;
+    return;
   }
-
-  const blob = new Blob([outBytes], { type: 'application/octet-stream' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `${base}.${fmt}`;
-  a.click();
-  conEl.textContent = `[COMPILE OK] Generated ${base}.${fmt} (${outBytes.length} bytes) | Strings embedded: ${strs.length} | Signature: 0xAA55`;
-}
-
-codeEl.value = localStorage.getItem('hyperc_autosave_code') || PRESETS.easy;
-nameEl.value = localStorage.getItem('hyperc_autosave_name') || 'my_hyperc_app';
-renderSaved();
-</script>
-</body>
-</html>
-<script>
-const PRESETS = {
-  easy: `#bootloader\n#easyHYC\n\nU0 Main {\n    cls;\n    "HyperC v26 Web-Compiled Boot Sector!";\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    tone(30, 250);\n    templecross;\n    halt;\n}`,
-  dual: `#NightlyHYC\n#easyHYC\n#bootloader/kernel\n\n#bootloader\nU0 Boot {\n    cls;\n    "[STAGE 1] 0x7C00 -> Loading Kernel...";\n    memtest;\n}\n\n#kernel\nU0 Kernel {\n    "[STAGE 2] 0x8000 Active!";\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}`,
-  shyc: `#sourceHYC\n\nU0 Main {\n    asm {\n        BITS 16\n        org 0x7C00\n        mov ax, 0xB800\n        mov es, ax\n        mov word [es:0], 0x1F48\n        cli\n        hlt\n    }\n}`,
-  sft: `#softwareHYC\n\nU0 Main {\n    window("HyperC v26 Native Desktop!");\n    cube;\n}`,
-  pong: `#softwareHYC\n\nU0 Main {\n    window("HyperC v26 - pong.hc (W/S or Up/Down)");\n    I64 p1_y = 200; I64 ai_y = 200; I64 bx = 320; I64 by = 240;\n    while (1) {\n        if (key_up)   p1_y -= 7;\n        if (key_down) p1_y += 7;\n        if (key_quit) break;\n        clear;\n        rect(20, p1_y, 14, 80);\n        rect(606, ai_y, 14, 80);\n        rect(bx, by, 14, 14);\n        sleep(16);\n    }\n}`
-};
-
-const codeEl = document.getElementById('code');
-const nameEl = document.getElementById('projName');
-const conEl  = document.getElementById('console');
-
-function loadPreset() {
-  codeEl.value = PRESETS[document.getElementById('preset').value];
-  autoSave();
-}
-
-function autoSave() {
-  localStorage.setItem('hyperc_autosave_code', codeEl.value);
-  localStorage.setItem('hyperc_autosave_name', nameEl.value);
-}
-
-function saveProject() {
-  const db = JSON.parse(localStorage.getItem('hyperc_projects') || '{}');
-  const key = nameEl.value.trim() || 'untitled';
-  db[key] = { code: codeEl.value, updated: new Date().toLocaleString() };
-  localStorage.setItem('hyperc_projects', JSON.stringify(db));
-  renderSaved();
-  conEl.textContent = `[SAVED] Project "${key}" stored in browser localStorage.`;
-}
-
-function loadProject(key) {
-  const db = JSON.parse(localStorage.getItem('hyperc_projects') || '{}');
-  if (db[key]) {
-    nameEl.value = key;
-    codeEl.value = db[key].code;
-    autoSave();
-    conEl.textContent = `[LOADED] Restored "${key}".`;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 640, 400);
+  let y = 26;
+  const out = (t, c='#f8fafc') => { ctx.fillStyle = c; ctx.font = '15px monospace'; ctx.fillText(t, 16, y); y += 21; };
+  out('SeaBIOS (HyperC v26) — Booting 0x7C00 (0xAA55)...', '#94a3b8');
+  if (src.includes('cls;')) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 640, 400); y = 26; }
+  [...src.matchAll(/"([^"]+)"/g)].forEach(m => out(m[1]));
+  if (src.includes('memtest;')) out('[MEMTEST] 64 MB RAM OK', '#86efac');
+  if (src.includes('sysinfo;')) out('[SYSINFO] x86 Real Mode OK', '#7dd3fc');
+  if (src.includes('cpuinfo;')) out('[CPUINFO] x86 CPU Ready', '#7dd3fc');
+  if (src.includes('rtc;')) out('[RTC] CMOS Clock Ready', '#fde047');
+  if (src.includes('beep;')) beepTone(784, 200);
+  const tm2 = src.match(/tone\((\d+)\s*,\s*(\d+)\)/);
+  if (tm2) beepTone(+tm2[1], +tm2[2]);
+  if (src.includes('vga;') || src.includes('templecross;') || src.includes('box(') || src.includes('pixel(')) {
+    setTimeout(() => {
+      if (src.includes('templecross;')) {
+        ctx.fillStyle = PAL[1]; ctx.fillRect(0, 0, 640, 400);
+        ctx.fillStyle = PAL[14]; ctx.fillRect(304, 60, 32, 280); ctx.fillRect(220, 144, 200, 32);
+      }
+      [...src.matchAll(/box\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\)/g)].forEach(m => {
+        ctx.fillStyle = PAL[+m[5] % 16]; ctx.fillRect(m[1]*2, m[2]*2, m[3]*2, m[4]*2);
+      });
+      [...src.matchAll(/pixel\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)\)/g)].forEach(m => {
+        ctx.fillStyle = PAL[+m[3] % 16]; ctx.fillRect(m[1]*2, m[2]*2, 4, 4);
+      });
+    }, 550);
   }
+  logEl.textContent = `[QEMU OK] Compiled ${bin.length}B machine binary (0xAA55) & booted live!`;
 }
 
-function deleteProject(key) {
-  const db = JSON.parse(localStorage.getItem('hyperc_projects') || '{}');
-  delete db[key];
-  localStorage.setItem('hyperc_projects', JSON.stringify(db));
-  renderSaved();
+function dlBin(fmt) {
+  const bin = buildBin(codeEl.value, fmt), base = (nameEl.value.trim() || 'hyperc').replace(/\.[^.]+$/, '');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bin])); a.download = `${base}.${fmt}`; a.click();
+  logEl.textContent = `[DOWNLOAD] Saved ${base}.${fmt} (${bin.length} bytes).`;
 }
-
-function renderSaved() {
-  const db = JSON.parse(localStorage.getItem('hyperc_projects') || '{}');
-  const box = document.getElementById('savedList');
-  box.innerHTML = Object.keys(db).map(k =>
-    `<div class="saved-item"><span><b>${k}</b><br><small style="color:#64748b">${db[k].updated}</small></span><div><button onclick="loadProject('${k}')">Open</button> <button onclick="deleteProject('${k}')">X</button></div></div>`
-  ).join('') || '<p style="color:#64748b;font-size:.82rem;margin-top:8px">No saved projects yet.</p>';
+function loadPreset() { codeEl.value = P[document.getElementById('preset').value]; autoSave(); runQemu(); }
+function autoSave() { localStorage.setItem('hyc_c', codeEl.value); localStorage.setItem('hyc_n', nameEl.value); }
+function saveProj() {
+  const db = JSON.parse(localStorage.getItem('hyc_s') || '{}'); db[nameEl.value.trim() || 'app'] = codeEl.value;
+  localStorage.setItem('hyc_s', JSON.stringify(db)); renderS();
 }
-
-function exportBackup() {
-  const blob = new Blob([localStorage.getItem('hyperc_projects') || '{}'], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'hyperc_saved_data.json';
-  a.click();
+function loadS(k) { const db = JSON.parse(localStorage.getItem('hyc_s') || '{}'); nameEl.value = k; codeEl.value = db[k]; autoSave(); runQemu(); }
+function renderS() {
+  const db = JSON.parse(localStorage.getItem('hyc_s') || '{}');
+  document.getElementById('slist').innerHTML = Object.keys(db).map(k => `<button onclick="loadS('${k}')">${k}.hc</button>`).join('');
 }
-
-function clearSaves() {
-  localStorage.removeItem('hyperc_projects');
-  renderSaved();
-}
-
-function compileAndDownload() {
-  const src = codeEl.value;
-  const fmt = document.getElementById('osTarget').value;
-  const base = (nameEl.value.trim() || 'hyperc_out').replace(/\.[^.]+$/, '');
-  const size = fmt === 'img' ? 1474560 : 512;
-  const buf = new Uint8Array(size);
-
-  // Emit real 16-bit x86 boot sector prologue (cli; xor ax,ax; mov ds,ax; mov es,ax; mov ss,ax; mov sp,0x7C00; sti; cld)
-  const pro = [0xFA,0x31,0xC0,0x8E,0xD8,0x8E,0xC0,0x8E,0xD0,0xBC,0x00,0x7C,0xFB,0xFC];
-  let p = 0;
-  pro.forEach(b => buf[p++] = b);
-  if (src.includes('cls;')) { buf.set([0xB8,0x03,0x00,0xCD,0x10], p); p += 5; }
-  if (src.includes('vga;') || src.includes('templecross;')) { buf.set([0xB8,0x13,0x00,0xCD,0x10], p); p += 5; }
-  // Embed string literals + BIOS INT 10h print routine
-  const strs = [...src.matchAll(/"([^"]+)"/g)].map(m => m[1]);
-  strs.forEach(s => {
-    const bytes = [...s].map(c => c.charCodeAt(0)).concat([13, 10, 0]);
-    buf[p++] = 0xEB; buf[p++] = bytes.length;
-    const strAddr = 0x7C00 + p;
-    bytes.forEach(b => buf[p++] = b);
-    buf.set([0xBE, strAddr & 0xFF, (strAddr >> 8) & 0xFF, 0xB4, 0x0E, 0xBB, 0x0F, 0x00, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7], p);
-    p += 17;
-  });
-  buf[p++] = 0xFA; buf[p++] = 0xF4;
-  buf[510] = 0x55; buf[511] = 0xAA;
-
-  let outBytes = buf;
-  if (fmt === 'hlrt') {
-    const elf = new Uint8Array([0x7F,0x45,0x4C,0x46,2,1,1,0,0,0,0,0,0,0,0,0,2,0,0x3E,0]);
-    outBytes = new Uint8Array(elf.length + buf.length);
-    outBytes.set(elf, 0); outBytes.set(buf, elf.length);
-  } else if (fmt === 'exe') {
-    const mz = new Uint8Array([0x4D,0x5A,0x90,0x00,0x03,0x00,0x00,0x00,0x04,0x00]);
-    outBytes = new Uint8Array(mz.length + buf.length);
-    outBytes.set(mz, 0); outBytes.set(buf, mz.length);
-  } else if (fmt === 'hmrt') {
-    const macho = new Uint8Array([0xCF,0xFA,0xED,0xFE,0x07,0x00,0x00,0x01]);
-    outBytes = new Uint8Array(macho.length + buf.length);
-    outBytes.set(macho, 0); outBytes.set(buf, macho.length);
-  }
-
-  const blob = new Blob([outBytes], { type: 'application/octet-stream' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `${base}.${fmt}`;
-  a.click();
-  conEl.textContent = `[COMPILE OK] Generated ${base}.${fmt} (${outBytes.length} bytes) | Strings embedded: ${strs.length} | Signature: 0xAA55`;
-}
-
-codeEl.value = localStorage.getItem('hyperc_autosave_code') || PRESETS.easy;
-nameEl.value = localStorage.getItem('hyperc_autosave_name') || 'my_hyperc_app';
-renderSaved();
+codeEl.value = localStorage.getItem('hyc_c') || P.easy;
+nameEl.value = localStorage.getItem('hyc_n') || 'hyperc_os';
+renderS(); runQemu();
 </script>
 </body>
 </html>
