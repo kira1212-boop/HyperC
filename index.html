@@ -207,4 +207,54 @@ function loadS(k) { const db = JSON.parse(localStorage.getItem('hyc_s') || '{}')
 function renderS() { const db = JSON.parse(localStorage.getItem('hyc_s') || '{}'); document.getElementById('slist').innerHTML = Object.keys(db).map(k => `<button onclick="loadS('${k}')">${k}.hc</button>`).join(''); }
 codeEl.value = localStorage.getItem('hyc_c') || P.easy; nameEl.value = localStorage.getItem('hyc_n') || 'hyperc_os';
 renderS(); showMan('easy');
-</script></body></html>
+</script>
+<div style="max-width:1360px;margin:14px auto;padding:0 14px">
+  <div class="win" style="background:rgba(15,23,42,.82);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+      <b style="color:#facc15;font-size:.95rem">HyperC v26 Complete 100-Page Manual (hxman)</b>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <input id="manSearch" placeholder="Search 100 pages..." oninput="filterMan()" style="width:170px">
+        <button onclick="stepMan(-1)">&lt; Prev</button>
+        <span id="manPageNum" style="font-family:monospace;font-size:.85rem;color:#7dd3fc">Page 1 / 100</span>
+        <button onclick="stepMan(1)">Next &gt;</button>
+        <button onclick="showAllMan()" style="background:#0284c7">View All 100 Pages</button>
+        <button onclick="loadManEx()" style="background:#15803d">Load Example into Editor</button>
+      </div>
+    </div>
+    <pre id="manView" style="background:rgba(2,6,23,.9);border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:12px;color:#e2e8f0;font-family:monospace;font-size:.84rem;white-space:pre-wrap;max-height:360px;overflow-y:auto">Loading 100-page manual...</pre>
+  </div>
+</div>
+<script>
+let ALL_PAGES = [], FILT_PAGES = [], curIdx = 0;
+fetch('/manuals.json').then(r => r.json()).then(data => {
+  ALL_PAGES = data; FILT_PAGES = data; renderMan();
+});
+function fmtPage(p) {
+  return `================================================================\nPAGE ${String(p.page).padStart(3,'0')}/100  |  ${p.chapter}  —  ${p.title}\n================================================================\nDESCRIPTION:\n  ${p.desc}\n\nEXAMPLE:\n${p.example.split('\n').map(l=>'  '+l).join('\n')}\n`;
+}
+function renderMan() {
+  if (!FILT_PAGES.length) { document.getElementById('manView').textContent = 'No matching manual pages.'; return; }
+  if (curIdx < 0) curIdx = 0;
+  if (curIdx >= FILT_PAGES.length) curIdx = FILT_PAGES.length - 1;
+  const p = FILT_PAGES[curIdx];
+  document.getElementById('manPageNum').textContent = `Page ${p.page} / 100`;
+  document.getElementById('manView').textContent = fmtPage(p);
+}
+function stepMan(d) { curIdx += d; renderMan(); }
+function filterMan() {
+  const q = document.getElementById('manSearch').value.toLowerCase();
+  FILT_PAGES = ALL_PAGES.filter(p => (p.chapter+p.title+p.desc+p.example).toLowerCase().includes(q));
+  curIdx = 0; renderMan();
+}
+function showAllMan() {
+  document.getElementById('manPageNum').textContent = 'All 100 Pages';
+  document.getElementById('manView').textContent = ALL_PAGES.map(fmtPage).join('\n');
+}
+function loadManEx() {
+  if (!FILT_PAGES.length) return;
+  const ed = document.getElementById('code');
+  if (ed) { ed.value = FILT_PAGES[curIdx].example; ed.dispatchEvent(new Event('input')); }
+}
+</script>
+
+</body></html>
