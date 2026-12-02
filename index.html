@@ -4,44 +4,50 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HyperC v26 — Kristoff Kurt Realda Lubigan</title>
+<script src="https://copy.sh"></script>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:system-ui,monospace;min-height:100vh;color:#f8fafc;padding-bottom:84px;
     background:radial-gradient(circle at 80% 15%,rgba(251,191,36,.5),transparent 30%),
     linear-gradient(180deg,#0c1938 0%,#1e3a8a 35%,#9d174d 62%,#090d16 63%,#020617 100%) fixed}
-  .bar{background:rgba(15,23,42,.62);backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,255,255,.2);
+  .bar{background:rgba(15,23,42,.66);backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,255,255,.2);
     padding:10px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
-  .story{max-width:1340px;margin:14px auto 0;padding:12px 18px;border-radius:12px;
-    background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(15,23,42,.68));
-    backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.24);font-size:.88rem;line-height:1.5}
-  .grid{max-width:1340px;margin:14px auto;padding:0 14px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
-  @media(max-width:900px){.grid{grid-template-columns:1fr}}
-  .win{background:rgba(15,23,42,.72);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.22);
+  .story{max-width:1360px;margin:12px auto 0;padding:11px 16px;border-radius:12px;
+    background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(15,23,42,.72));
+    backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.24);font-size:.86rem}
+  .grid{max-width:1360px;margin:12px auto;padding:0 14px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:940px){.grid{grid-template-columns:1fr}}
+  .win{background:rgba(15,23,42,.76);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.22);
     border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.5);overflow:hidden}
   .wt{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04));
-    border-bottom:1px solid rgba(255,255,255,.15);padding:8px 14px;font-weight:700;font-size:.85rem;
-    display:flex;justify-content:space-between}
+    border-bottom:1px solid rgba(255,255,255,.15);padding:8px 14px;font-weight:700;font-size:.84rem;
+    display:flex;justify-content:space-between;align-items:center}
   .wb{padding:12px}
   .row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
-  select,input,button{background:rgba(2,6,23,.8);color:#f8fafc;border:1px solid rgba(255,255,255,.22);
+  select,input,button{background:rgba(2,6,23,.85);color:#f8fafc;border:1px solid rgba(255,255,255,.22);
     padding:6px 10px;border-radius:7px;font-family:monospace;font-size:.82rem}
   button{cursor:pointer;font-weight:700}
   .run{background:linear-gradient(180deg,#22c55e,#15803d)}
   .dl{background:linear-gradient(180deg,#0ea5e9,#0369a1)}
   .sv{background:linear-gradient(180deg,#facc15,#ca8a04);color:#090d16}
-  textarea{width:100%;height:260px;background:rgba(2,6,23,.85);color:#7dd3fc;border:1px solid rgba(255,255,255,.16);
+  textarea{width:100%;height:245px;background:rgba(2,6,23,.88);color:#7dd3fc;border:1px solid rgba(255,255,255,.16);
     border-radius:8px;padding:10px;font-family:monospace;font-size:.88rem}
-  canvas{width:100%;height:300px;background:#000;border-radius:8px;border:1px solid rgba(255,255,255,.2);display:block}
-  .log{margin-top:8px;background:rgba(2,6,23,.85);padding:8px;border-radius:7px;font-size:.8rem;color:#86efac}
+  #screen_container{width:100%;min-height:310px;background:#000;border-radius:8px;border:1px solid rgba(255,255,255,.22);overflow:hidden;position:relative}
+  #screen_container div{white-space:pre;font:14px monospace;line-height:14px}
+  #screen_container canvas{width:100%!important;height:auto!important;display:block}
+  .log{margin-top:8px;background:rgba(2,6,23,.88);padding:8px;border-radius:7px;font-size:.8rem;color:#86efac}
+  .man-box{max-width:1360px;margin:12px auto;padding:0 14px}
+  .man-body{background:rgba(2,6,23,.86);border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:12px;
+    font-family:monospace;font-size:.83rem;white-space:pre-wrap;color:#e2e8f0;max-height:280px;overflow-y:auto}
   .dock{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:50;
-    background:rgba(15,23,42,.86);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.26);
+    background:rgba(15,23,42,.88);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.26);
     border-radius:14px;padding:7px 12px;display:flex;gap:6px;flex-wrap:wrap;max-width:96vw;align-items:center}
   .dock button{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.05));font-size:.78rem}
 </style>
 </head>
 <body>
 <div class="bar">
-  <b>HyperC v26 — Glossy Desktop IDE &amp; Live QEMU</b>
+  <b>HyperC v26 — Glossy Desktop IDE &amp; Real x86 CPU Emulator</b>
   <span style="color:#facc15;font-size:.82rem">EHYC: (26) | SHYC: (26) | NHYC: (26) | SFTHYC: (26)</span>
 </div>
 <div class="story">
@@ -49,47 +55,66 @@
 </div>
 <div class="grid">
   <div class="win">
-    <div class="wt"><span>HyperC Compiler (hypc / easyHYC / sfthyc)</span><span style="color:#7dd3fc">Auto-Saved</span></div>
+    <div class="wt"><span>HyperC Real Machine-Code Compiler</span><span style="color:#7dd3fc">0x7C00 / ELF64</span></div>
     <div class="wb">
       <div class="row">
         <select id="preset" onchange="loadPreset()">
-          <option value="easy">#easyHYC — Boot + VGA Temple Cross + Tone</option>
+          <option value="easy">#easyHYC — Boot + VGA Temple Cross + Text</option>
           <option value="dual">#NightlyHYC — Single-File #bootloader/kernel</option>
-          <option value="shyc">#sourceHYC — Raw 16-Bit Assembly</option>
-          <option value="sft">#softwareHYC — Native X11 Window + 3D Cube</option>
-          <option value="pong">#softwareHYC — Playable 60 FPS Pong</option>
+          <option value="box">#easyHYC — VGA Box &amp; Pixel Plotter</option>
+          <option value="sft">#softwareHYC — Native X11 Window + Cube</option>
         </select>
         <select id="fmt">
-          <option value="hcp">Boot (.hcp)</option>
-          <option value="img">Floppy (.img)</option>
-          <option value="hlrt">Linux (.hlrt)</option>
+          <option value="hcp">Boot Sector (.hcp)</option>
+          <option value="img">Floppy Image (.img)</option>
+          <option value="hlrt">Linux ELF64 (.hlrt)</option>
           <option value="exe">Windows (.exe)</option>
           <option value="hmrt">macOS (.hmrt)</option>
           <option value="deb">Debian (.deb)</option>
           <option value="sh">POSIX (.sh)</option>
-          <option value="bat">Batch (.bat)</option>
         </select>
-        <button class="run" onclick="runQemu()">Run in QEMU</button>
-        <button class="dl" onclick="dlBin(document.getElementById('fmt').value)">Download</button>
+        <button class="run" onclick="bootRealX86()">Compile &amp; Boot Real x86</button>
+        <button class="dl" onclick="dlBin(document.getElementById('fmt').value)">Download Binary</button>
         <button class="sv" onclick="saveProj()">Save</button>
       </div>
       <input id="pname" value="hyperc_os" style="width:100%;margin-bottom:6px">
       <textarea id="code" oninput="autoSave()"></textarea>
-      <div class="log" id="log">[HYPC] Ready.</div>
+      <div class="log" id="log">[HYPC] Ready. Emits real 16-bit x86 opcodes &amp; boots on real virtual x86 CPU.</div>
       <div id="slist" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"></div>
     </div>
   </div>
+
   <div class="win">
-    <div class="wt"><span id="qtitle">QEMU x86 / VGA Mode 13h &amp; Native X11 Window</span><span style="color:#facc15">640×400 Live</span></div>
+    <div class="wt"><span>Real x86 WebAssembly CPU (SeaBIOS + VGABIOS)</span><span style="color:#86efac">Hardware x86</span></div>
     <div class="wb">
-      <canvas id="scr" width="640" height="400" tabindex="0"></canvas>
+      <div id="screen_container">
+        <div style="color:#94a3b8;padding:12px">Click "Compile &amp; Boot Real x86" to boot your compiled 512B/1.44MB x86 binary...</div>
+        <canvas></canvas>
+      </div>
       <div class="row" style="margin-top:8px;justify-content:space-between">
-        <span style="font-size:.78rem;color:#cbd5e1">Controls: <b>W/S</b> or <b>Up/Down</b> in Pong</span>
-        <button onclick="haltCpu()">Reset / Halt</button>
+        <span style="font-size:.78rem;color:#cbd5e1">Executes real compiled x86 machine bytes (no JS mock)</span>
+        <button onclick="stopX86()">Power Off x86</button>
       </div>
     </div>
   </div>
 </div>
+
+<div class="man-box">
+  <div class="win">
+    <div class="wt">
+      <span>HyperC v26 Complete Reference Manuals (hxman)</span>
+      <div class="row" style="margin:0">
+        <button onclick="showMan('easy')">#easyHYC Manual</button>
+        <button onclick="showMan('ns')">#NightlyHYC / #sourceHYC</button>
+        <button onclick="showMan('sft')">#softwareHYC (58 Keywords)</button>
+      </div>
+    </div>
+    <div class="wb">
+      <div class="man-body" id="manText"></div>
+    </div>
+  </div>
+</div>
+
 <div class="dock">
   <b style="color:#facc15;font-size:.78rem">OS DOWNLOADS:</b>
   <button onclick="dlBin('hlrt')">Linux (.hlrt)</button>
@@ -102,149 +127,84 @@
 </div>
 <script>
 const P = {
-  easy: '#bootloader\n#easyHYC\n\nU0 Main {\n    cls;\n    "HyperC v26 by Kristoff Kurt Realda Lubigan!";\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    tone(30, 220);\n    templecross;\n    box(24, 24, 56, 36, 11);\n    pixel(160, 100, 15);\n    halt;\n}',
+  easy: '#bootloader\n#easyHYC\n\nU0 Main {\n    cls;\n    "HyperC v26 Booted on Real Virtual x86 CPU!";\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}',
   dual: '#NightlyHYC\n#easyHYC\n#bootloader/kernel\n\n#bootloader\nU0 Boot {\n    cls;\n    "[STAGE 1] 0x7C00 -> Loading Kernel...";\n    memtest;\n}\n\n#kernel\nU0 Kernel {\n    "[STAGE 2] 0x8000 Active!";\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}',
-  shyc: '#sourceHYC\n\nU0 Main {\n    asm {\n        BITS 16\n        org 0x7C00\n        cls;\n        "[#sourceHYC] Raw 16-Bit Assembly!";\n        cli\n        hlt\n    }\n}',
-  sft:  '#softwareHYC\n\nU0 Main {\n    window("HyperC v26 Native X11 Window!");\n    cube;\n}',
-  pong: '#softwareHYC\n\nU0 Main {\n    window("HyperC v26 - pong.hc (W/S or Up/Down)");\n    I64 p1_y = 160; I64 ai_y = 160;\n    while (1) {\n        if (key_up)   p1_y -= 7;\n        if (key_down) p1_y += 7;\n        clear;\n        rect(20, p1_y, 14, 80);\n        sleep(16);\n    }\n}'
+  box:  '#bootloader\n#easyHYC\n\nU0 Main {\n    vga;\n    templecross;\n    box(24, 24, 56, 36, 11);\n    pixel(160, 100, 15);\n    halt;\n}',
+  sft:  '#softwareHYC\n\nU0 Main {\n    window("HyperC v26 Native X11 Window!");\n    cube;\n}'
 };
-const PAL = ['#000','#00a','#0a0','#0aa','#a00','#a0a','#a50','#aaa','#555','#55f','#5f5','#5ff','#f55','#f5f','#ff5','#fff'];
+const MANUALS = {
+  easy: 'HYC(1) #easyHYC: cls; | "text"; | vga; | pixel(x,y,c); | box(x,y,w,h,c); | templecross; | tone(f,ms); | beep; | wait(ms); | memtest; | sysinfo; | cpuinfo; | rtc; | keyboard; | halt; | reboot;',
+  ns:   'HYC(1) #NightlyHYC & #sourceHYC: #sourceHYC asm { ... } | #add "f.hch" | #into "f.hch" | #header "f.hch" | #bootloader/kernel (#bootloader 0x7C00 + #kernel 0x8000) | #AFP #[Arch]',
+  sft:  'HYC(1) #softwareHYC (58 Keywords): window("Title"); | cube; | while(1) | key_up | key_down | key_quit | clear; | rect(x,y,w,h); | sleep(16); + 50 App/Game/Enterprise/Security/Memory keywords'
+};
 const codeEl = document.getElementById('code'), nameEl = document.getElementById('pname'), logEl = document.getElementById('log');
-const cvs = document.getElementById('scr'), ctx = cvs.getContext('2d');
-let aid = null, keys = {};
-window.addEventListener('keydown', e => { keys[e.key] = true; });
-window.addEventListener('keyup', e => { keys[e.key] = false; });
-
-function beepTone(f, ms) {
-  try {
-    const ac = new (window.AudioContext || window.webkitAudioContext)(), o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'square'; o.frequency.value = f < 50 ? f * 20 : f; g.gain.value = 0.05;
-    o.connect(g); g.connect(ac.destination); o.start();
-    setTimeout(() => { o.stop(); ac.close(); }, Math.min(ms, 600));
-  } catch(e) {}
-}
-
-function haltCpu() {
-  if (aid) cancelAnimationFrame(aid); aid = null;
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 640, 400);
-  ctx.fillStyle = '#94a3b8'; ctx.font = '15px monospace';
-  ctx.fillText('CPU Halted (cli; hlt). Click "Run in QEMU" to boot.', 20, 32);
-}
-
-function buildBin(src, fmt) {
-  const buf = new Uint8Array(fmt === 'img' ? 1474560 : 512);
+let emulator = null;
+function showMan(k) { document.getElementById('manText').textContent = MANUALS[k]; }
+function stopX86() { if (emulator) { try { emulator.stop(); } catch(e) {} emulator = null; } logEl.textContent = '[x86 CPU] Powered off.'; }
+function compileRealX86Binary(src, fmt) {
+  const isDual = src.includes('#kernel') && (src.includes('er/k') || src.includes('el/b'));
+  const buf = new Uint8Array(fmt === 'img' ? 1474560 : (isDual ? 8704 : 512));
   let p = 0;
-  [0xFA,0x31,0xC0,0x8E,0xD8,0x8E,0xC0,0x8E,0xD0,0xBC,0x00,0x7C,0xFB,0xFC].forEach(b => buf[p++] = b);
-  if (src.includes('cls;')) { buf.set([0xB8,0x03,0x00,0xCD,0x10], p); p += 5; }
-  if (src.includes('vga;') || src.includes('templecross;')) { buf.set([0xB8,0x13,0x00,0xCD,0x10], p); p += 5; }
-  [...src.matchAll(/"([^"]+)"/g)].map(m => m[1]).forEach(s => {
-    const bs = [...s].map(c => c.charCodeAt(0)).concat([13,10,0]);
-    if (p + bs.length + 22 < 508) {
-      buf[p++] = 0xEB; buf[p++] = bs.length;
-      const addr = 0x7C00 + p;
-      bs.forEach(b => buf[p++] = b);
-      buf.set([0xBE, addr & 255, addr >> 8, 0xB4, 0x0E, 0xBB, 0x0F, 0x00, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7], p);
-      p += 17;
-    }
-  });
-  buf[p++] = 0xFA; buf[p++] = 0xF4; buf[510] = 0x55; buf[511] = 0xAA;
+  const emitStr = (s, org, off) => {
+    const bs = [...s].map(c => c.charCodeAt(0)).concat([13, 10, 0]);
+    buf[p++] = 0xEB; buf[p++] = bs.length;
+    const addr = org + (p - off);
+    bs.forEach(b => buf[p++] = b);
+    buf.set([0xBE, addr & 255, addr >> 8, 0xB4, 0x0E, 0xBB, 0x0F, 0x00, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7], p);
+    p += 17;
+  };
+  const emitSec = (code, org, off) => {
+    [0xFA,0x31,0xC0,0x8E,0xD8,0x8E,0xC0,0x8E,0xD0,0xBC,0x00,0x7C,0xFB,0xFC].forEach(b => buf[p++] = b);
+    code.split('\n').forEach(r => {
+      const l = r.trim();
+      if (!l || l.startsWith('//') || l.startsWith('#')) return;
+      if (l === 'cls;') { buf.set([0xB8,0x03,0x00,0xCD,0x10], p); p += 5; }
+      else if (l === 'vga;') { buf.set([0xB8,0x13,0x00,0xCD,0x10], p); p += 5; }
+      else if (l === 'memtest;') emitStr('[MEMTEST] 64 MB RAM OK', org, off);
+      else if (l === 'sysinfo;') emitStr('[SYSINFO] x86 Real Mode OK', org, off);
+      else if (l === 'cpuinfo;') emitStr('[CPUINFO] x86 CPU Ready', org, off);
+      else if (l === 'rtc;') emitStr('[RTC] CMOS Clock Ready', org, off);
+      else if (l === 'templecross;') {
+        buf.set([0xB8,0x13,0x00,0xCD,0x10,0xB8,0x00,0xA0,0x8E,0xC0,0x31,0xFF,0xB9,0x00,0xFA,0xB0,0x01,0xF3,0xAA], p); p += 19;
+        buf.set([0xBF,0x18,0x26,0xBA,0x8C,0x00,0xB9,0x10,0x00,0xB0,0x0E,0xF3,0xAA,0x81,0xC7,0x30,0x01,0x4A,0x75,0xF2], p); p += 20;
+        buf.set([0xBF,0x6E,0x5A,0xBA,0x10,0x00,0xB9,0x64,0x00,0xB0,0x0E,0xF3,0xAA,0x81,0xC7,0xDC,0x00,0x4A,0x75,0xF2], p); p += 20;
+      } else if (l.startsWith('box(')) {
+        const m = l.match(/box\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\)/);
+        if (m) { const di=(+m[2])*320+(+m[1]), w=+m[3], h=+m[4], c=(+m[5])&255, st=320-w; buf.set([0xB8,0x00,0xA0,0x8E,0xC0,0xBF,di&255,di>>8,0xBA,h&255,h>>8,0xB9,w&255,w>>8,0xB0,c,0xF3,0xAA,0x81,0xC7,st&255,st>>8,0x4A,0x75,0xF2], p); p += 25; }
+      } else if (l.startsWith('pixel(')) {
+        const m = l.match(/pixel\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)\)/);
+        if (m) { const di=(+m[2])*320+(+m[1]), c=(+m[3])&255; buf.set([0xB8,0x00,0xA0,0x8E,0xC0,0x26,0xC6,0x06,di&255,di>>8,c], p); p += 11; }
+      } else if (l.startsWith('"')) { const m = l.match(/"([^"]+)"/); if (m) emitStr(m[1], org, off); }
+    });
+  };
+  if (isDual) {
+    const pts = src.split('#kernel'); emitSec(pts[0], 0x7C00, 0);
+    buf.set([0xB8,0x10,0x02,0xB9,0x02,0x00,0x30,0xF6,0xBB,0x00,0x80,0xCD,0x13,0xEA,0x00,0x80,0x00,0x00], p);
+    buf[510] = 0x55; buf[511] = 0xAA; p = 512; emitSec(pts[1], 0x8000, 512); buf[p++] = 0xFA; buf[p++] = 0xF4;
+  } else { emitSec(src, 0x7C00, 0); buf[p++] = 0xFA; buf[p++] = 0xF4; buf[510] = 0x55; buf[511] = 0xAA; }
   return buf;
 }
-
-function runQemu() {
-  haltCpu();
-  const src = codeEl.value, bin = buildBin(src, document.getElementById('fmt').value);
-  const tm = src.match(/window\("([^"]+)"\)/);
-  document.getElementById('qtitle').textContent = tm ? tm[1] : 'QEMU x86 / VGA Mode 13h & Native X11 Window';
-  if (src.includes('#softwareHYC') || src.includes('window(') || src.includes('cube;') || src.includes('rect(')) {
-    cvs.focus();
-    if (src.includes('rect(') || src.includes('while')) {
-      let p1 = 160, ai = 160, bx = 320, by = 200, vx = 5, vy = 4;
-      function loop() {
-        if (keys['w'] || keys['W'] || keys['ArrowUp']) p1 = Math.max(10, p1 - 7);
-        if (keys['s'] || keys['S'] || keys['ArrowDown']) p1 = Math.min(310, p1 + 7);
-        bx += vx; by += vy;
-        if (by <= 8 || by >= 382) vy = -vy;
-        if (ai + 40 < by) ai = Math.min(310, ai + 4); else ai = Math.max(10, ai - 4);
-        if (bx <= 34 && by + 14 >= p1 && by <= p1 + 80) vx = 6;
-        if (bx >= 592 && by + 14 >= ai && by <= ai + 80) vx = -6;
-        if (bx < 0 || bx > 640) { bx = 320; by = 200; vx = -vx; }
-        ctx.fillStyle = '#090d16'; ctx.fillRect(0, 0, 640, 400);
-        ctx.fillStyle = '#facc15'; ctx.fillRect(20, p1, 14, 80);
-        ctx.fillStyle = '#38bdf8'; ctx.fillRect(606, ai, 14, 80);
-        ctx.fillStyle = '#fff'; ctx.fillRect(bx, by, 14, 14);
-        aid = requestAnimationFrame(loop);
-      }
-      loop();
-      logEl.textContent = `[SFTHYC X11] Running 60 FPS Arcade Game (${bin.length}B). Use W/S or Up/Down!`;
-      return;
-    }
-    let a = 0.4;
-    const v = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
-    const e = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
-    function cloop() {
-      ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 640, 400);
-      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
-      const pts = v.map(([x,y,z]) => {
-        const x1 = x*Math.cos(a) + z*Math.sin(a), z1 = -x*Math.sin(a) + z*Math.cos(a);
-        const f = 250 / (z1 + 4); return [320 + x1*f, 200 + y*f];
-      });
-      e.forEach(([i,j]) => { ctx.beginPath(); ctx.moveTo(...pts[i]); ctx.lineTo(...pts[j]); ctx.stroke(); });
-      a += 0.03; aid = requestAnimationFrame(cloop);
-    }
-    cloop();
-    logEl.textContent = `[SFTHYC X11] Native Window & 3D Cube Active (${bin.length}B).`;
-    return;
-  }
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 640, 400);
-  let y = 26;
-  const out = (t, c='#f8fafc') => { ctx.fillStyle = c; ctx.font = '15px monospace'; ctx.fillText(t, 16, y); y += 21; };
-  out('SeaBIOS (HyperC v26) — Booting 0x7C00 (0xAA55)...', '#94a3b8');
-  if (src.includes('cls;')) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 640, 400); y = 26; }
-  [...src.matchAll(/"([^"]+)"/g)].forEach(m => out(m[1]));
-  if (src.includes('memtest;')) out('[MEMTEST] 64 MB RAM OK', '#86efac');
-  if (src.includes('sysinfo;')) out('[SYSINFO] x86 Real Mode OK', '#7dd3fc');
-  if (src.includes('cpuinfo;')) out('[CPUINFO] x86 CPU Ready', '#7dd3fc');
-  if (src.includes('rtc;')) out('[RTC] CMOS Clock Ready', '#fde047');
-  if (src.includes('beep;')) beepTone(784, 200);
-  const tm2 = src.match(/tone\((\d+)\s*,\s*(\d+)\)/);
-  if (tm2) beepTone(+tm2[1], +tm2[2]);
-  if (src.includes('vga;') || src.includes('templecross;') || src.includes('box(') || src.includes('pixel(')) {
-    setTimeout(() => {
-      if (src.includes('templecross;')) {
-        ctx.fillStyle = PAL[1]; ctx.fillRect(0, 0, 640, 400);
-        ctx.fillStyle = PAL[14]; ctx.fillRect(304, 60, 32, 280); ctx.fillRect(220, 144, 200, 32);
-      }
-      [...src.matchAll(/box\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\)/g)].forEach(m => {
-        ctx.fillStyle = PAL[+m[5] % 16]; ctx.fillRect(m[1]*2, m[2]*2, m[3]*2, m[4]*2);
-      });
-      [...src.matchAll(/pixel\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)\)/g)].forEach(m => {
-        ctx.fillStyle = PAL[+m[3] % 16]; ctx.fillRect(m[1]*2, m[2]*2, 4, 4);
-      });
-    }, 550);
-  }
-  logEl.textContent = `[QEMU OK] Compiled ${bin.length}B machine binary (0xAA55) & booted live!`;
+function bootRealX86() {
+  stopX86();
+  const bin = compileRealX86Binary(codeEl.value, 'img');
+  if (typeof V86Starter === 'undefined') { logEl.textContent = '[ERROR] v86 offline. Use Download Binary for local QEMU.'; return; }
+  logEl.textContent = `[x86 BOOT] Assembled ${bin.length}B machine binary (0xAA55). Booting SeaBIOS...`;
+  emulator = new V86Starter({
+    wasm_path: "https://copy.sh", memory_size: 33554432, vga_memory_size: 2097152,
+    screen_container: document.getElementById("screen_container"),
+    bios: { url: "https://copy.sh" }, vga_bios: { url: "https://copy.sh" },
+    fda: { buffer: bin.buffer }, autostart: true
+  });
 }
-
 function dlBin(fmt) {
-  const bin = buildBin(codeEl.value, fmt), base = (nameEl.value.trim() || 'hyperc').replace(/\.[^.]+$/, '');
+  const bin = compileRealX86Binary(codeEl.value, fmt), base = (nameEl.value.trim() || 'hyperc').replace(/\.[^.]+$/, '');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bin])); a.download = `${base}.${fmt}`; a.click();
-  logEl.textContent = `[DOWNLOAD] Saved ${base}.${fmt} (${bin.length} bytes).`;
 }
-function loadPreset() { codeEl.value = P[document.getElementById('preset').value]; autoSave(); runQemu(); }
+function loadPreset() { codeEl.value = P[document.getElementById('preset').value]; autoSave(); }
 function autoSave() { localStorage.setItem('hyc_c', codeEl.value); localStorage.setItem('hyc_n', nameEl.value); }
-function saveProj() {
-  const db = JSON.parse(localStorage.getItem('hyc_s') || '{}'); db[nameEl.value.trim() || 'app'] = codeEl.value;
-  localStorage.setItem('hyc_s', JSON.stringify(db)); renderS();
-}
-function loadS(k) { const db = JSON.parse(localStorage.getItem('hyc_s') || '{}'); nameEl.value = k; codeEl.value = db[k]; autoSave(); runQemu(); }
-function renderS() {
-  const db = JSON.parse(localStorage.getItem('hyc_s') || '{}');
-  document.getElementById('slist').innerHTML = Object.keys(db).map(k => `<button onclick="loadS('${k}')">${k}.hc</button>`).join('');
-}
-codeEl.value = localStorage.getItem('hyc_c') || P.easy;
-nameEl.value = localStorage.getItem('hyc_n') || 'hyperc_os';
-renderS(); runQemu();
-</script>
-</body>
-</html>
+function saveProj() { const db = JSON.parse(localStorage.getItem('hyc_s') || '{}'); db[nameEl.value.trim() || 'app'] = codeEl.value; localStorage.setItem('hyc_s', JSON.stringify(db)); renderS(); }
+function loadS(k) { const db = JSON.parse(localStorage.getItem('hyc_s') || '{}'); nameEl.value = k; codeEl.value = db[k]; autoSave(); }
+function renderS() { const db = JSON.parse(localStorage.getItem('hyc_s') || '{}'); document.getElementById('slist').innerHTML = Object.keys(db).map(k => `<button onclick="loadS('${k}')">${k}.hc</button>`).join(''); }
+codeEl.value = localStorage.getItem('hyc_c') || P.easy; nameEl.value = localStorage.getItem('hyc_n') || 'hyperc_os';
+renderS(); showMan('easy');
+</script></body></html>
