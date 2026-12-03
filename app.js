@@ -34,22 +34,15 @@ function stopVM() {
   tlog('[QEMU/v86] CPU Halted.');
 }
 
+let qemuPoll = null;
 function bootVM() {
   stopVM();
+  if (qemuPoll) { clearInterval(qemuPoll); qemuPoll = null; }
   const src = codeEl.value;
-  fetch('http://127.0.0', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code: src })
-  }).then(r => {
-    if (r.ok) tlog('[REAL QEMU CONNECTED] Sent code to local hypc -> Launched real QEMU / Native X11 window!');
-  }).catch(() => {});
-  const fmt = document.getElementById('fmt').value;
   const scr = document.getElementById('v86_screen');
   const tm = src.match(/window\("([^"]+)"\)/);
-  document.getElementById('qtitle').textContent = tm ? tm[1] : 'QEMU x86 & Native X11 Display';
+  document.getElementById('qtitle').textContent = tm ? tm[1] : 'Live Embedded QEMU x86 Display';
 
-  // 1. #WebHYC (.hcw) -> Live Hosted HTML5 Preview
   if (src.includes('#WebHYC') || src.includes('web_hero(') || src.includes('web_title(')) {
     const pageHtml = compileWebHYC(src);
     scr.innerHTML = '<iframe style="width:100%;height:320px;border:0;background:#090d16" srcdoc="' + pageHtml.replace(/"/g, '&quot;') + '"></iframe>';
@@ -57,28 +50,9 @@ function bootVM() {
     return;
   }
 
-  // 2. #softwareHYC -> Native X11 3D Cube / 60 FPS Pong
   if (src.includes('#softwareHYC') || src.includes('window(') || src.includes('cube;') || src.includes('rect(')) {
     scr.innerHTML = '<canvas id="x11_c" width="640" height="400" tabindex="0" style="width:100%;height:320px;display:block;background:#090d16"></canvas>';
     const c = document.getElementById('x11_c'), cx = c.getContext('2d');
-    if (src.includes('rect(') || src.includes('while')) {
-      let p1=160, ai=160, bx=320, by=200, vx=5, vy=4;
-      const lp = () => {
-        if (keys['w']||keys['W']||keys['ArrowUp']) p1 = Math.max(10, p1-7);
-        if (keys['s']||keys['S']||keys['ArrowDown']) p1 = Math.min(310, p1+7);
-        bx+=vx; by+=vy; if (by<=8||by>=382) vy=-vy;
-        if (ai+40<by) ai=Math.min(310,ai+4); else ai=Math.max(10,ai-4);
-        if (bx<=34&&by+14>=p1&&by<=p1+80) vx=6;
-        if (bx>=592&&by+14>=ai&&by<=ai+80) vx=-6;
-        if (bx<0||bx>640) { bx=320; by=200; vx=-vx; }
-        cx.fillStyle='#090d16'; cx.fillRect(0,0,640,400);
-        cx.fillStyle='#facc15'; cx.fillRect(20,p1,14,80);
-        cx.fillStyle='#38bdf8'; cx.fillRect(606,ai,14,80);
-        cx.fillStyle='#fff'; cx.fillRect(bx,by,14,14);
-        x11Aid = requestAnimationFrame(lp);
-      };
-      lp(); tlog('[SFTHYC] 60 FPS Native X11 Game active (W/S or Up/Down).'); return;
-    }
     let a = 0.4;
     const v=[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]], e=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
     const cl = () => {
@@ -90,24 +64,40 @@ function bootVM() {
     cl(); tlog('[SFTHYC] Native X11 3D Cube active.'); return;
   }
 
-  // 3. Bare-Metal x86 Boot Sector / Kernel -> Real v86 WASM x86 CPU
-  scr.innerHTML = '<div style="white-space:pre;font:15px monospace;line-height:16px;color:#fff;background:#000;min-height:320px;padding:8px"></div><canvas style="display:none"></canvas>';
-  const bin = buildX86(src, 'img');
-  const V86Ctor = window.V86 || window.V86Starter;
-  if (!V86Ctor) { tlog('[ERROR] V86 runtime not loaded.'); return; }
-  tlog('[QEMU/v86] Booting compiled x86 sector (0x7C00, 0xAA55)...');
-  emu = new V86Ctor({
-    wasm_path: '/v86/v86.wasm',
-    memory_size: 32 * 1024 * 1024,
-    vga_memory_size: 2 * 1024 * 1024,
-    screen_container: scr,
-    bios: { url: '/v86/seabios.bin' },
-    vga_bios: { url: '/v86/vgabios.bin' },
-    fda: { buffer: bin.buffer },
-    boot_order: 0x321,
-    disable_keyboard: true,
-    disable_mouse: true,
-    autostart: true
+  scr.innerHTML = '<canvas id="qemu_fb" width="640" height="400" style="width:100%;height:320px;display:block;background:#000;image-rendering:pixelated"></canvas>';
+  const fb = document.getElementById('qemu_fb'), fctx = fb.getContext('2d');
+
+  fetch('http://127.0.0', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: src })
+  }).then(r => {
+    if (!r.ok) throw new Error();
+    tlog('[REAL QEMU EMBEDDED] Streaming live QEMU framebuffer into index.html...');
+    qemuPoll = setInterval(async () => {
+      try {
+        const res = await fetch('http://127.0.0?' + Date.now());
+        if (res.status !== 200) return;
+        const buf = new Uint8Array(await res.arrayBuffer());
+        let nl = 0, hdrEnd = 0, hdrTxt = '';
+        for (let i = 0; i < Math.min(buf.length, 64); i++) {
+          hdrTxt += String.fromCharCode(buf[i]);
+          if (buf[i] === 10 && ++nl === 3) { hdrEnd = i + 1; break; }
+        }
+        const m = hdrTxt.match(/P6\s+(\d+)\s+(\d+)\s+255/);
+        if (!m) return;
+        const w = +m[1], h = +m[2];
+        fb.width = w; fb.height = h;
+        const img = fctx.createImageData(w, h);
+        const px = buf.subarray(hdrEnd);
+        for (let s = 0, d = 0; s + 2 < px.length && d + 3 < img.data.length; s += 3, d += 4) {
+          img.data[d] = px[s]; img.data[d+1] = px[s+1]; img.data[d+2] = px[s+2]; img.data[d+3] = 255;
+        }
+        fctx.putImageData(img, 0, 0);
+      } catch (e) {}
+    }, 150);
+  }).catch(() => {
+    tlog('[INFO] Start ~/.local/bin/hypc-bridge on your PC to embed live QEMU output in index.html.');
   });
 }
 
