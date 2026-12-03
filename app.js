@@ -37,13 +37,23 @@ function stopVM() {
 function bootVM() {
   stopVM();
   const src = codeEl.value;
+  const fmt = document.getElementById('fmt').value;
   const scr = document.getElementById('v86_screen');
+  const tm = src.match(/window\("([^"]+)"\)/);
+  document.getElementById('qtitle').textContent = tm ? tm[1] : 'QEMU x86 & Native X11 Display';
 
-  if (src.includes('#WebHYC') || src.includes('web_hero(') || src.includes('web_title(')) { const pageHtml = compileWebHYC(src); scr.innerHTML = `<iframe style="width:100%;height:320px;border:0;background:#090d16" srcdoc='${pageHtml.replace(/'/g,"&#39;")}'></iframe>`; tlog('[WebHYC] Compiled .hcw -> Live Hosted Preview Active!'); return; }
+  // 1. #WebHYC (.hcw) -> Live Hosted HTML5 Preview
+  if (src.includes('#WebHYC') || src.includes('web_hero(') || src.includes('web_title(')) {
+    const pageHtml = compileWebHYC(src);
+    scr.innerHTML = '<iframe style="width:100%;height:320px;border:0;background:#090d16" srcdoc="' + pageHtml.replace(/"/g, '&quot;') + '"></iframe>';
+    tlog('[WebHYC] Compiled .hcw -> Live Hosted Preview Active!');
+    return;
+  }
+
+  // 2. #softwareHYC -> Native X11 3D Cube / 60 FPS Pong
   if (src.includes('#softwareHYC') || src.includes('window(') || src.includes('cube;') || src.includes('rect(')) {
     scr.innerHTML = '<canvas id="x11_c" width="640" height="400" tabindex="0" style="width:100%;height:320px;display:block;background:#090d16"></canvas>';
     const c = document.getElementById('x11_c'), cx = c.getContext('2d');
-    c.focus();
     if (src.includes('rect(') || src.includes('while')) {
       let p1=160, ai=160, bx=320, by=200, vx=5, vy=4;
       const lp = () => {
@@ -60,7 +70,7 @@ function bootVM() {
         cx.fillStyle='#fff'; cx.fillRect(bx,by,14,14);
         x11Aid = requestAnimationFrame(lp);
       };
-      lp(); tlog('[SFTHYC] 60 FPS Native X11 Game active (Use W/S or Up/Down).'); return;
+      lp(); tlog('[SFTHYC] 60 FPS Native X11 Game active (W/S or Up/Down).'); return;
     }
     let a = 0.4;
     const v=[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]], e=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
@@ -73,11 +83,12 @@ function bootVM() {
     cl(); tlog('[SFTHYC] Native X11 3D Cube active.'); return;
   }
 
-  scr.innerHTML = '<div style="white-space:pre;font:15px monospace;line-height:16px;color:#ffffff;background:#000;min-height:320px;padding:8px"></div><canvas style="display:none"></canvas>';
+  // 3. Bare-Metal x86 Boot Sector / Kernel -> Real v86 WASM x86 CPU
+  scr.innerHTML = '<div style="white-space:pre;font:15px monospace;line-height:16px;color:#fff;background:#000;min-height:320px;padding:8px"></div><canvas style="display:none"></canvas>';
   const bin = buildX86(src, 'img');
   const V86Ctor = window.V86 || window.V86Starter;
-  if (!V86Ctor) { tlog('[ERROR] V86 runtime missing.'); return; }
-  tlog(`[QEMU/v86] Booting real x86 CPU (${bin.length}B floppy, 0xAA55)...`);
+  if (!V86Ctor) { tlog('[ERROR] V86 runtime not loaded.'); return; }
+  tlog('[QEMU/v86] Booting compiled x86 sector (0x7C00, 0xAA55)...');
   emu = new V86Ctor({
     wasm_path: '/v86/v86.wasm',
     memory_size: 32 * 1024 * 1024,
@@ -93,25 +104,43 @@ function bootVM() {
   });
 }
 
-function dlBin(fmt) { if (fmt === 'hcw') { const b=(nameEl.value.trim()||'site').replace(/\.[^.]+$/,''); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([codeEl.value],{type:'text/plain'})); a.download=b+'.hcw'; a.click(); tlog('[WebHYC] Saved '+b+'.hcw'); return; }
-  const raw = buildX86(codeEl.value, fmt);
-  let out = raw;
-  if (fmt === 'hlrt') {
-    const elf = new Uint8Array([0x7F,0x45,0x4C,0x46,2,1,1,0,0,0,0,0,0,0,0,0,2,0,0x3E,0,1,0,0,0]);
-    out = new Uint8Array(elf.length + raw.length); out.set(elf); out.set(raw, elf.length);
-  } else if (fmt === 'exe') {
-    const mz = new Uint8Array([0x4D,0x5A,0x90,0x00,0x03,0x00,0x00,0x00,0x04,0x00]);
-    out = new Uint8Array(mz.length + raw.length); out.set(mz); out.set(raw, mz.length);
-  } else if (fmt === 'hmrt') {
-    const mo = new Uint8Array([0xCF,0xFA,0xED,0xFE,0x07,0x00,0x00,0x01]);
-    out = new Uint8Array(mo.length + raw.length); out.set(mo); out.set(raw, mo.length);
+function dlBin(fmt) {
+  const src = codeEl.value;
+  const base = (nameEl.value.trim() || 'hyperc').replace(/\.[^.]+$/, '');
+  let blob, filename;
+
+  if (fmt === 'hcw') {
+    blob = new Blob([src], { type: 'text/plain;charset=utf-8' });
+    filename = base + '.hcw';
+  } else if (src.includes('#WebHYC') && fmt === 'html') {
+    blob = new Blob([compileWebHYC(src)], { type: 'text/html;charset=utf-8' });
+    filename = base + '.html';
+  } else {
+    const raw = buildX86(src, fmt);
+    let out = raw;
+    if (fmt === 'hlrt') {
+      const elf = new Uint8Array([0x7F,0x45,0x4C,0x46,2,1,1,0,0,0,0,0,0,0,0,0,2,0,0x3E,0,1,0,0,0]);
+      out = new Uint8Array(elf.length + raw.length); out.set(elf); out.set(raw, elf.length);
+    } else if (fmt === 'exe') {
+      const mz = new Uint8Array([0x4D,0x5A,0x90,0x00,0x03,0x00,0x00,0x00,0x04,0x00]);
+      out = new Uint8Array(mz.length + raw.length); out.set(mz); out.set(raw, mz.length);
+    } else if (fmt === 'hmrt') {
+      const mo = new Uint8Array([0xCF,0xFA,0xED,0xFE,0x07,0x00,0x00,0x01]);
+      out = new Uint8Array(mo.length + raw.length); out.set(mo); out.set(raw, mo.length);
+    }
+    blob = new Blob([out], { type: 'application/octet-stream' });
+    filename = base + '.' + fmt;
   }
-  const b = (nameEl.value.trim() || 'hyperc').replace(/\.[^.]+$/, '');
+
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([out], { type: 'application/octet-stream' }));
-  a.download = `${b}.${fmt}`;
+  a.style.display = 'none';
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
   a.click();
-  tlog(`[DOWNLOAD] Built & saved ${b}.${fmt} (${out.length} bytes).`);
+  setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
+  tlog('[DOWNLOAD OK] Compiled & downloaded ' + filename + ' (' + blob.size + ' bytes).');
 }
 
 function loadP() { codeEl.value = P[document.getElementById('preset').value]; autoSave(); bootVM(); }
