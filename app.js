@@ -76,6 +76,8 @@ function bootVM() {
     vga_bios: { url: '/v86/vgabios.bin' },
     fda: { buffer: bin.buffer },
     boot_order: 0x321,
+    disable_keyboard: true,
+    disable_mouse: true,
     autostart: true
   });
 }
