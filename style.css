@@ -1,0 +1,19 @@
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,monospace;min-height:100vh;color:#f8fafc;padding-bottom:76px;
+  background:radial-gradient(circle at 80% 15%,rgba(251,191,36,.42),transparent 30%),
+  linear-gradient(180deg,#0c1938 0%,#1e3a8a 35%,#9d174d 62%,#090d16 63%,#020617 100%) fixed}
+.bar{background:#0f172a;border-bottom:1px solid #334155;padding:10px 18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.story,.box{max-width:1360px;margin:10px auto 0;padding:10px 14px;border-radius:10px;background:rgba(15,23,42,.92);border:1px solid #334155;font-size:.85rem}
+.grid{max-width:1360px;margin:10px auto 0;padding:0 12px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.win{background:rgba(15,23,42,.94);border:1px solid #334155;border-radius:12px;overflow:hidden}
+.wt{background:rgba(255,255,255,.07);border-bottom:1px solid #334155;padding:8px 12px;font-weight:700;font-size:.84rem;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.wb{padding:12px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center}
+select,input,button{background:#020617;color:#f8fafc;border:1px solid #475569;padding:6px 10px;border-radius:7px;font-family:monospace;font-size:.82rem}
+button{cursor:pointer;font-weight:700}
+.run{background:#15803d;border-color:#4ade80}.dl{background:#0369a1;border-color:#38bdf8}.sv{background:#ca8a04;border-color:#facc15;color:#090d16}
+textarea{width:100%;height:230px;background:#020617;color:#7dd3fc;border:1px solid #334155;border-radius:8px;padding:10px;font-family:monospace;font-size:.88rem}
+canvas{width:100%;height:300px;background:#000;border-radius:8px;border:1px solid #334155;display:block;image-rendering:pixelated}
+pre{background:#020617;border:1px solid #334155;border-radius:8px;padding:10px;color:#e2e8f0;font-family:monospace;font-size:.82rem;white-space:pre-wrap;max-height:240px;overflow-y:auto}
+.dock{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:50;background:#0f172a;border:1px solid #475569;border-radius:12px;padding:6px 12px;display:flex;gap:6px;flex-wrap:wrap;max-width:96vw;align-items:center}
