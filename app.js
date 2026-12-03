@@ -43,31 +43,47 @@ function downloadFile(forcedFmt) {
   logStatus(`[DOWNLOAD OK] Saved ${base}.${fmt} (${blob.size} bytes).`);
 }
 
+let emu = null;
 function haltOut() {
+  if (emu) { try { emu.stop(); emu.destroy(); } catch(e) {} emu = null; }
   document.getElementById('display_box').innerHTML = '';
-  logStatus('[READY] Click Compile & Run or Download.');
+  logStatus('[x86 CPU] Powered off.');
 }
 
 function compileRun() {
+  haltOut();
   const src = codeEl.value, box = document.getElementById('display_box');
   if (src.includes('#WebHYC') || src.includes('web_')) {
     const cards = [...src.matchAll(/"([^"]+)"/g)].map(m => `<div style="background:#111827;border:1px solid #334155;padding:14px;border-radius:10px;margin:10px">${m[1]}</div>`).join('');
     box.innerHTML = `<iframe srcdoc='<!doctype html><html><body style="font-family:sans-serif;background:#0b1120;color:#f8fafc;padding:12px"><h2>HyperC #WebHYC</h2>${cards}</body></html>'></iframe>`;
-    logStatus('[WebHYC OK] Live website preview rendered.');
+    logStatus('[WebHYC] Real HTML5 output rendered.');
     return;
   }
-  const bin = buildBinaryBytes(src, 'hcp');
-  const hex = [...bin.slice(0, 48)].map(b => b.toString(16).padStart(2, '0')).join(' ');
-  box.innerHTML = `<div style="padding:18px;font-family:monospace;color:#e2e8f0;width:100%">
-    <div style="color:#4ade80;font-weight:bold;margin-bottom:8px">[COMPILE OK] Real x86 Machine Binary Built (${bin.length} bytes, 0xAA55 signed)</div>
-    <div style="color:#94a3b8;font-size:.82rem;margin-bottom:10px">Compiled x86 Machine Bytes (0x7C00):<br><span style="color:#38bdf8">${hex} ... 55 aa</span></div>
-    <div style="background:#111827;border:1px solid #334155;padding:10px;border-radius:8px;font-size:.85rem">
-      <b>Run on your real PC in 1 command:</b><br>
-      <span style="color:#fde047">hypc -c app.hc -o app.hcp --run</span><br><br>
-      Click <b>Download</b> above to save the real compiled binary file right now.
-    </div>
-  </div>`;
-  logStatus(`[COMPILE OK] Built ${bin.length}B real machine binary (0xAA55). Click Download to save!`);
+
+  const V86Ctor = window.V86 || window.V86Starter;
+  if (!V86Ctor) {
+    logStatus('[ERROR] /v86/libv86.js failed to load.');
+    return;
+  }
+
+  // Real v86 screen_container: div for 80x25 BIOS text mode + canvas for VGA Mode 13h
+  box.innerHTML = '<div id="v86_screen" style="width:100%;height:100%;background:#000;overflow:hidden"><div style="white-space:pre;font:14px monospace;line-height:15px;color:#fff;padding:6px"></div><canvas style="width:100%;height:100%;image-rendering:pixelated"></canvas></div>';
+
+  const bin = buildBinaryBytes(src, 'img');
+  emu = new V86Ctor({
+    wasm_path: '/v86/v86.wasm',
+    memory_size: 32 * 1024 * 1024,
+    vga_memory_size: 2 * 1024 * 1024,
+    screen_container: document.getElementById('v86_screen'),
+    bios: { url: '/v86/seabios.bin' },
+    vga_bios: { url: '/v86/vgabios.bin' },
+    fda: { buffer: bin.buffer },
+    boot_order: 0x321,
+    disable_keyboard: true,
+    disable_mouse: true,
+    autostart: true
+  });
+  logStatus(`[REAL x86 CPU] Booting compiled ${bin.length}B floppy image (0x7C00, 0xAA55) in v86...`);
 }
 
 const TUTS = [
