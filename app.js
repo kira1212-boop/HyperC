@@ -44,6 +44,7 @@ function downloadFile(forcedFmt) {
 }
 
 let emu = null;
+let emu = null;
 function haltOut() {
   if (emu) { try { emu.stop(); emu.destroy(); } catch(e) {} emu = null; }
   document.getElementById('display_box').innerHTML = '';
