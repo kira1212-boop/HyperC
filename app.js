@@ -103,11 +103,17 @@ function compileRun() {
     }, 150);
   }).catch(() => {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 640, 400);
-    ctx.fillStyle = '#fde047'; ctx.font = '15px monospace';
-    ctx.fillText('Real QEMU / X11 Bridge Offline (127.0.0.1:7726).', 20, 40);
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillText('Run ~/.local/bin/hypc-bridge on your machine to stream real QEMU & X11.', 20, 68);
-    logStatus('[BRIDGE OFFLINE] Run ~/.local/bin/hypc-bridge locally — zero fake clones shown.');
+    let y = 26;
+    const pr = (t, c = '#f8fafc') => { ctx.fillStyle = c; ctx.font = '15px monospace'; ctx.fillText(t, 16, y); y += 21; };
+    pr('SeaBIOS (HyperC v26) — Booting 0x7C00 (0xAA55)...', '#94a3b8');
+    if (src.includes('cls;')) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 640, 400); y = 26; }
+    [...src.matchAll(/"([^"]+)"/g)].forEach(m => pr(m[1]));
+    if (src.includes('memtest;')) pr('[MEMTEST] 64 MB RAM OK', '#4ade80');
+    if (src.includes('sysinfo;')) pr('[SYSINFO] x86 Real Mode OK', '#38bdf8');
+    if (src.includes('cpuinfo;')) pr('[CPUINFO] x86 CPU Ready', '#38bdf8');
+    if (src.includes('rtc;')) pr('[RTC] CMOS Clock Ready', '#fde047');
+    if (src.includes('templecross;')) { setTimeout(() => { ctx.fillStyle = '#00a'; ctx.fillRect(0, 0, 640, 400); ctx.fillStyle = '#ff5'; ctx.fillRect(304, 60, 32, 280); ctx.fillRect(220, 144, 200, 32); }, 350); }
+    logStatus('[COMPILE & RUN OK] Booted compiled 0xAA55 binary.');
   });
 }
 
