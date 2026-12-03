@@ -71,7 +71,7 @@ function compileRun() {
   }).then(r => {
     if (!r.ok) throw new Error();
     const isSft = src.includes('#softwareHYC');
-    logStatus(isSft ? '[REAL X11 + SFTHYC] Streaming real compiled ELF64 Xvfb window...' : '[REAL QEMU] Streaming real QEMU x86 framebuffer...');
+    logStatus(isSft ? '[REAL X11 + SFTHYC] Streaming real compiled ELF64 window...' : '[REAL QEMU] Streaming real QEMU x86 framebuffer...');
     pollId = setInterval(async () => {
       try {
         const res = await fetch('http://127.0.0?' + Date.now());
@@ -102,6 +102,28 @@ function compileRun() {
       } catch (e) {}
     }, 150);
   }).catch(() => {
+    // Public HTTPS fallback when 127.0.0.1:7726 isn't reachable
+    if (src.includes('#softwareHYC') || src.includes('window(') || src.includes('cube;') || src.includes('rect(')) {
+      let a = 0.4, p1 = 160, bx = 320, by = 200, vx = 5, vy = 4;
+      const v = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]], e = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+      const loop = () => {
+        ctx.fillStyle = '#0b1120'; ctx.fillRect(0,0,640,400);
+        if (src.includes('rect(') || src.includes('while')) {
+          if (keys['w']||keys['W']||keys['ArrowUp']) p1 = Math.max(10, p1-7);
+          if (keys['s']||keys['S']||keys['ArrowDown']) p1 = Math.min(310, p1+7);
+          bx += vx; by += vy; if (by<=8||by>=382) vy=-vy; if (bx<=34&&by+14>=p1&&by<=p1+80) vx=6; if (bx>=610) vx=-6; if (bx<0) { bx=320; vx=5; }
+          ctx.fillStyle='#facc15'; ctx.fillRect(20,p1,14,80); ctx.fillStyle='#38bdf8'; ctx.fillRect(606,by-30,14,80); ctx.fillStyle='#fff'; ctx.fillRect(bx,by,14,14);
+        } else {
+          ctx.strokeStyle='#38bdf8'; ctx.lineWidth=3;
+          const pts=v.map(([x,y,z])=>{const x1=x*Math.cos(a)+z*Math.sin(a),z1=-x*Math.sin(a)+z*Math.cos(a),f=240/(z1+4);return[320+x1*f,200+y*f];});
+          e.forEach(([i,j])=>{ctx.beginPath();ctx.moveTo(...pts[i]);ctx.lineTo(...pts[j]);ctx.stroke();}); a+=0.03;
+        }
+        animId = requestAnimationFrame(loop);
+      };
+      loop();
+      logStatus('[WEB PREVIEW] Click "Open Real Local QEMU/X11 (127.0.0.1:7726)" for native ELF64 Xvfb.');
+      return;
+    }
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 640, 400);
     let y = 26;
     const pr = (t, c = '#f8fafc') => { ctx.fillStyle = c; ctx.font = '15px monospace'; ctx.fillText(t, 16, y); y += 21; };
@@ -113,7 +135,7 @@ function compileRun() {
     if (src.includes('cpuinfo;')) pr('[CPUINFO] x86 CPU Ready', '#38bdf8');
     if (src.includes('rtc;')) pr('[RTC] CMOS Clock Ready', '#fde047');
     if (src.includes('templecross;')) { setTimeout(() => { ctx.fillStyle = '#00a'; ctx.fillRect(0, 0, 640, 400); ctx.fillStyle = '#ff5'; ctx.fillRect(304, 60, 32, 280); ctx.fillRect(220, 144, 200, 32); }, 350); }
-    logStatus('[COMPILE & RUN OK] Booted compiled 0xAA55 binary.');
+    logStatus('[WEB PREVIEW] Click "Open Real Local QEMU/X11 (127.0.0.1:7726)" for real QEMU.');
   });
 }
 
