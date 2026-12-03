@@ -149,6 +149,17 @@ U0 Main {
         mov eax, 59
         mov rdi, sft_bin
         syscall
+    .chk_webhyc:
+        mov rsi, raw
+    .wb_lp:
+        lodsb
+        test al, al
+        jz .chk_ehyc
+        cmp dword [rsi-1], '#Web'
+        je compile_webhyc
+        cmp dword [rsi-1], '#web'
+        je compile_webhyc
+        jmp .wb_lp
     .chk_ehyc:
         mov rsi, raw
     .eh_lp:
@@ -637,6 +648,130 @@ U0 Main {
         mov rdi, qbin
         mov rsi, qav
         syscall
+    compile_webhyc:
+        ; Build standalone HTML5 page in out buffer from #WebHYC (.hcw)
+        mov rdi, out
+        mov rsi, web_hdr
+        mov rcx, web_hdr_end - web_hdr
+        rep movsb
+        ; Extract all quoted strings from raw as glossy HTML sections
+        mov rsi, raw
+    .ws:
+        lodsb
+        test al, al
+        jz .wend
+        cmp al, 0x22
+        jne .ws
+        mov rbx, web_card_open
+        mov rcx, web_card_open_end - web_card_open
+    .wco:
+        mov al, [rbx]
+        stosb
+        inc rbx
+        loop .wco
+    .wc:
+        lodsb
+        test al, al
+        jz .wend
+        cmp al, 0x22
+        je .wcc
+        stosb
+        jmp .wc
+    .wcc:
+        mov rbx, web_card_close
+        mov rcx, web_card_close_end - web_card_close
+    .wccl:
+        mov al, [rbx]
+        stosb
+        inc rbx
+        loop .wccl
+        jmp .ws
+    .wend:
+        mov rsi, web_ftr
+        mov rcx, web_ftr_end - web_ftr
+        rep movsb
+        mov rdx, rdi
+        sub rdx, out
+        mov [web_body_len], rdx
+        push rdx
+        mov eax, 2
+        mov rdi, r14
+        mov esi, 577
+        mov edx, 0644o
+        syscall
+        mov r12, rax
+        mov eax, 1
+        mov rdi, r12
+        pop rdx
+        mov rsi, out
+        syscall
+        mov eax, 3
+        mov rdi, r12
+        syscall
+        test r15, r15
+        jz ok
+        ; --run: Pure x86-64 HTTP server on port 8080 (zero Python/C!)
+        mov eax, 1
+        mov edi, 1
+        mov rsi, web_srv_msg
+        mov edx, 48
+        syscall
+        mov eax, 41
+        mov edi, 2
+        mov esi, 1
+        xor edx, edx
+        syscall
+        mov r12, rax
+        mov dword [web_opt], 1
+        mov eax, 54
+        mov rdi, r12
+        mov esi, 1
+        mov edx, 2
+        mov r10, web_opt
+        mov r8d, 4
+        syscall
+        mov word  [web_sa],   2
+        mov word  [web_sa+2], 0x901F
+        mov dword [web_sa+4], 0
+        mov qword [web_sa+8], 0
+        mov eax, 49
+        mov rdi, r12
+        mov rsi, web_sa
+        mov edx, 16
+        syscall
+        mov eax, 50
+        mov rdi, r12
+        mov esi, 16
+        syscall
+    .waccept:
+        mov eax, 43
+        mov rdi, r12
+        xor esi, esi
+        xor edx, edx
+        syscall
+        test rax, rax
+        js .waccept
+        mov r13, rax
+        xor eax, eax
+        mov rdi, r13
+        mov rsi, ibuf
+        mov edx, 1024
+        syscall
+        mov eax, 1
+        mov rdi, r13
+        mov rsi, http_ok
+        mov edx, http_ok_end - http_ok
+        syscall
+        mov eax, 1
+        mov rdi, r13
+        mov rsi, out
+        mov rdx, [web_body_len]
+        syscall
+        mov eax, 3
+        mov rdi, r13
+        syscall
+        jmp .waccept
+
     ver:
         mov eax, 1
         mov edi, 1
@@ -654,6 +789,17 @@ U0 Main {
     idir:    db "/home/kristoffkira1212/HyperC/include/", 0
     sft_bin:  db "/home/kristoffkira1212/.local/bin/sfthyc", 0
     ehyc_bin: db "/home/kristoffkira1212/.local/bin/easyHYC", 0
+    web_hdr: db "<!DOCTYPE html><html><head><meta charset=UTF-8><title>HyperC WebHYC</title><style>body{font-family:system-ui,sans-serif;background:#090d16;color:#f8fafc;max-width:860px;margin:40px auto;padding:20px}.c{background:#0f172a;border:1px solid #334155;padding:18px;border-radius:12px;margin-bottom:12px;font-size:1.05rem}</style></head><body><h1>HyperC #WebHYC (.hcw)</h1>"
+    web_hdr_end:
+    web_card_open: db "<div class=c>"
+    web_card_open_end:
+    web_card_close: db "</div>"
+    web_card_close_end:
+    web_ftr: db "</body></html>"
+    web_ftr_end:
+    http_ok: db "HTTP/1.1 200 OK", 13, 10, "Content-Type: text/html; charset=utf-8", 13, 10, "Connection: close", 13, 10, 13, 10
+    http_ok_end:
+    web_srv_msg: db "[WebHYC] Pure x86-64 HTTP Server at :8080...", 10
     vmsg:    db "[HyperC Version] EHYC: (26) SHYC: (26) NHYC: (26) SFTHYC: (26)", 10
     qbin:    db "/usr/bin/qemu-system-i386", 0
     qa0:     db "qemu-system-i386", 0
@@ -662,7 +808,10 @@ U0 Main {
     qav:     dq qa0, qdr, dbuf, 0
     file_end:
     ABSOLUTE 0x500000
-    xc_path:   resq 1
+    web_body_len: resq 1
+    web_opt:      resd 1
+    web_sa:       resb 16
+    xc_path:      resq 1
     dual_mode: resq 1
     org_base:  resq 1
     buf_base:  resq 1
