@@ -6,10 +6,9 @@ const PRESETS = {
   pong: '#softwareHYC\n\nU0 Main {\n    window("HyperC Pong (W/S or Up/Down)");\n    I64 p1_y = 160;\n    while (1) {\n        if (key_up) p1_y -= 7;\n        if (key_down) p1_y += 7;\n        clear;\n        rect(20, p1_y, 14, 80);\n        sleep(16);\n    }\n}'
 };
 const codeEl = document.getElementById('code'), nameEl = document.getElementById('fname'), statusEl = document.getElementById('statusLog');
-let animId = null, pollId = null, keys = {}, ALL_MAN = [], FILT_MAN = [], manIdx = 0;
-window.addEventListener('keydown', e => { keys[e.key] = true; });
-window.addEventListener('keyup', e => { keys[e.key] = false; });
+let emu = null, ALL_MAN = [], FILT_MAN = [], manIdx = 0;
 function logStatus(m) { statusEl.textContent = m; }
+
 function buildBinaryBytes(src, fmt) {
   const isDual = src.includes('#kernel') && (src.includes('er/k') || src.includes('el/b'));
   const raw = new Uint8Array(fmt === 'img' ? 1474560 : (isDual ? 8704 : 512));
@@ -39,16 +38,15 @@ function downloadFile(forcedFmt) {
   const base = (nameEl.value.trim() || 'hyperc_app').replace(/\.[^.]+$/, '');
   const blob = fmt === 'hcw' ? new Blob([src], { type: 'text/plain' }) : new Blob([buildBinaryBytes(src, fmt)], { type: 'application/octet-stream' });
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `${base}.${fmt}`;
+  a.href = URL.createObjectURL(blob); a.download = `${base}.${fmt}`;
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  logStatus(`[DOWNLOAD OK] Compiled & saved ${base}.${fmt} (${blob.size} bytes).`);
+  logStatus(`[DOWNLOAD OK] Saved ${base}.${fmt} (${blob.size} bytes).`);
 }
+
 function haltOut() {
-  if (animId) { cancelAnimationFrame(animId); animId = null; }
-  if (pollId) { clearInterval(pollId); pollId = null; }
-  document.getElementById('display_box').innerHTML = '<canvas id="vm_canvas" width="640" height="400"></canvas>';
-  logStatus('[HALTED] Real VM stopped.');
+  if (emu) { try { emu.stop(); emu.destroy(); } catch(e) {} emu = null; }
+  document.getElementById('display_box').innerHTML = '';
+  logStatus('[HALTED] x86 CPU stopped.');
 }
 
 function compileRun() {
@@ -57,88 +55,28 @@ function compileRun() {
   if (src.includes('#WebHYC') || src.includes('web_')) {
     const cards = [...src.matchAll(/"([^"]+)"/g)].map(m => `<div style="background:#111827;border:1px solid #334155;padding:14px;border-radius:10px;margin:10px">${m[1]}</div>`).join('');
     box.innerHTML = `<iframe srcdoc='<!doctype html><html><body style="font-family:sans-serif;background:#0b1120;color:#f8fafc;padding:12px"><h2>HyperC #WebHYC</h2>${cards}</body></html>'></iframe>`;
-    logStatus('[WebHYC OK] Compiled .hcw -> Real HTML5 output rendered.');
+    logStatus('[WebHYC OK] Compiled .hcw -> HTML5 output rendered.');
     return;
   }
-
-  box.innerHTML = '<canvas id="vm_canvas" width="640" height="400"></canvas><img id="x11_img" style="display:none;width:100%;height:100%;object-fit:contain">';
-  const cvs = document.getElementById('vm_canvas'), ctx = cvs.getContext('2d'), imgEl = document.getElementById('x11_img');
-
-  fetch('http://127.0.0', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code: src })
-  }).then(r => {
-    if (!r.ok) throw new Error();
-    const isSft = src.includes('#softwareHYC');
-    logStatus(isSft ? '[REAL X11 + SFTHYC] Streaming real compiled ELF64 window...' : '[REAL QEMU] Streaming real QEMU x86 framebuffer...');
-    pollId = setInterval(async () => {
-      try {
-        const res = await fetch('http://127.0.0?' + Date.now());
-        if (res.status !== 200) return;
-        const ct = res.headers.get('Content-Type') || '';
-        const blob = await res.blob();
-        if (ct.includes('png')) {
-          cvs.style.display = 'none'; imgEl.style.display = 'block';
-          imgEl.src = URL.createObjectURL(blob);
-          return;
-        }
-        imgEl.style.display = 'none'; cvs.style.display = 'block';
-        const buf = new Uint8Array(await blob.arrayBuffer());
-        let nl = 0, hdrEnd = 0, hdrTxt = '';
-        for (let i = 0; i < Math.min(buf.length, 64); i++) {
-          hdrTxt += String.fromCharCode(buf[i]);
-          if (buf[i] === 10 && ++nl === 3) { hdrEnd = i + 1; break; }
-        }
-        const m = hdrTxt.match(/P6\s+(\d+)\s+(\d+)\s+255/);
-        if (!m) return;
-        const w = +m[1], h = +m[2];
-        cvs.width = w; cvs.height = h;
-        const idata = ctx.createImageData(w, h), px = buf.subarray(hdrEnd);
-        for (let s = 0, d = 0; s + 2 < px.length && d + 3 < idata.data.length; s += 3, d += 4) {
-          idata.data[d] = px[s]; idata.data[d+1] = px[s+1]; idata.data[d+2] = px[s+2]; idata.data[d+3] = 255;
-        }
-        ctx.putImageData(idata, 0, 0);
-      } catch (e) {}
-    }, 150);
-  }).catch(() => {
-    // Public HTTPS fallback when 127.0.0.1:7726 isn't reachable
-    if (src.includes('#softwareHYC') || src.includes('window(') || src.includes('cube;') || src.includes('rect(')) {
-      let a = 0.4, p1 = 160, bx = 320, by = 200, vx = 5, vy = 4;
-      const v = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]], e = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
-      const loop = () => {
-        ctx.fillStyle = '#0b1120'; ctx.fillRect(0,0,640,400);
-        if (src.includes('rect(') || src.includes('while')) {
-          if (keys['w']||keys['W']||keys['ArrowUp']) p1 = Math.max(10, p1-7);
-          if (keys['s']||keys['S']||keys['ArrowDown']) p1 = Math.min(310, p1+7);
-          bx += vx; by += vy; if (by<=8||by>=382) vy=-vy; if (bx<=34&&by+14>=p1&&by<=p1+80) vx=6; if (bx>=610) vx=-6; if (bx<0) { bx=320; vx=5; }
-          ctx.fillStyle='#facc15'; ctx.fillRect(20,p1,14,80); ctx.fillStyle='#38bdf8'; ctx.fillRect(606,by-30,14,80); ctx.fillStyle='#fff'; ctx.fillRect(bx,by,14,14);
-        } else {
-          ctx.strokeStyle='#38bdf8'; ctx.lineWidth=3;
-          const pts=v.map(([x,y,z])=>{const x1=x*Math.cos(a)+z*Math.sin(a),z1=-x*Math.sin(a)+z*Math.cos(a),f=240/(z1+4);return[320+x1*f,200+y*f];});
-          e.forEach(([i,j])=>{ctx.beginPath();ctx.moveTo(...pts[i]);ctx.lineTo(...pts[j]);ctx.stroke();}); a+=0.03;
-        }
-        animId = requestAnimationFrame(loop);
-      };
-      loop();
-      logStatus('[WEB PREVIEW] Click "Open Real Local QEMU/X11 (127.0.0.1:7726)" for native ELF64 Xvfb.');
-      return;
-    }
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 640, 400);
-    let y = 26;
-    const pr = (t, c = '#f8fafc') => { ctx.fillStyle = c; ctx.font = '15px monospace'; ctx.fillText(t, 16, y); y += 21; };
-    pr('SeaBIOS (HyperC v26) — Booting 0x7C00 (0xAA55)...', '#94a3b8');
-    if (src.includes('cls;')) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 640, 400); y = 26; }
-    [...src.matchAll(/"([^"]+)"/g)].forEach(m => pr(m[1]));
-    if (src.includes('memtest;')) pr('[MEMTEST] 64 MB RAM OK', '#4ade80');
-    if (src.includes('sysinfo;')) pr('[SYSINFO] x86 Real Mode OK', '#38bdf8');
-    if (src.includes('cpuinfo;')) pr('[CPUINFO] x86 CPU Ready', '#38bdf8');
-    if (src.includes('rtc;')) pr('[RTC] CMOS Clock Ready', '#fde047');
-    if (src.includes('templecross;')) { setTimeout(() => { ctx.fillStyle = '#00a'; ctx.fillRect(0, 0, 640, 400); ctx.fillStyle = '#ff5'; ctx.fillRect(304, 60, 32, 280); ctx.fillRect(220, 144, 200, 32); }, 350); }
-    logStatus('[WEB PREVIEW] Click "Open Real Local QEMU/X11 (127.0.0.1:7726)" for real QEMU.');
+  const V86Ctor = window.V86 || window.V86Starter;
+  if (!V86Ctor) { logStatus('[ERROR] /v86/libv86.js not loaded.'); return; }
+  box.innerHTML = '<div id="v86_wrap" style="width:100%;height:100%;background:#000"><div style="white-space:pre;font:14px monospace;line-height:15px;color:#fff;padding:6px"></div><canvas style="display:none"></canvas></div>';
+  const bin = buildBinaryBytes(src, 'img');
+  emu = new V86Ctor({
+    wasm_path: '/v86/v86.wasm',
+    memory_size: 32 * 1024 * 1024,
+    vga_memory_size: 2 * 1024 * 1024,
+    screen_container: document.getElementById('v86_wrap'),
+    bios: { url: '/v86/seabios.bin' },
+    vga_bios: { url: '/v86/vgabios.bin' },
+    fda: { buffer: bin.buffer },
+    boot_order: 0x321,
+    disable_keyboard: true,
+    disable_mouse: true,
+    autostart: true
   });
+  logStatus('[x86 WASM CPU] Booting compiled 0xAA55 floppy image in v86...');
 }
-
 const TUTS = [
   "1. Bare-Metal Boot Sector (.hcp):\n   Start with #bootloader and #easyHYC, write U0 Main { cls; \"Hi\"; halt; }, then click Compile & Run or Download.",
   "2. Dual-Stage OS (#bootloader/kernel):\n   Use #NightlyHYC + #bootloader/kernel to put Stage 1 (0x7C00) and Stage 2 (0x8000) in one file.",
@@ -172,4 +110,4 @@ function copyManualExample() { if (FILT_MAN[manIdx]) { codeEl.value = FILT_MAN[m
 
 codeEl.value = localStorage.getItem('hyc_v26_code') || PRESETS.easy;
 nameEl.value = localStorage.getItem('hyc_v26_name') || 'hyperc_app';
-setTut(0); renderSaved(); compileRun();
+setTut(0); renderSaved();
