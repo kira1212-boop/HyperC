@@ -62,7 +62,7 @@ function bootVM() {
     cl(); tlog('[SFTHYC] Native X11 3D Cube active.'); return;
   }
 
-  scr.innerHTML = '<div style="white-space:pre;font:14px monospace;line-height:14px;color:#f8fafc;padding:6px"></div><canvas style="width:100%;height:auto;display:block"></canvas>';
+  scr.innerHTML = '<div style="white-space:pre;font:15px monospace;line-height:16px;color:#ffffff;background:#000;min-height:320px;padding:8px"></div><canvas style="display:none"></canvas>';
   const bin = buildX86(src, 'img');
   const V86Ctor = window.V86 || window.V86Starter;
   if (!V86Ctor) { tlog('[ERROR] V86 runtime missing.'); return; }
