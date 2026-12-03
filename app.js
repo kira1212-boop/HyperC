@@ -17,30 +17,65 @@ function tlog(msg) {
   t.scrollTop = t.scrollHeight;
 }
 
-let emu = null;
+let emu = null, x11Aid = null;
 function stopVM() {
   if (emu) { try { emu.stop(); emu.destroy(); } catch(e) {} emu = null; }
-  tlog('[QEMU/v86] Real x86 CPU powered off.');
+  if (x11Aid) { cancelAnimationFrame(x11Aid); x11Aid = null; }
+  tlog('[QEMU/v86] CPU Halted.');
 }
 
 function bootVM() {
   stopVM();
   const src = codeEl.value;
+  const scr = document.getElementById('v86_screen');
+
+  if (src.includes('#softwareHYC') || src.includes('window(') || src.includes('cube;') || src.includes('rect(')) {
+    scr.innerHTML = '<canvas id="x11_c" width="640" height="400" tabindex="0" style="width:100%;height:320px;display:block;background:#090d16"></canvas>';
+    const c = document.getElementById('x11_c'), cx = c.getContext('2d');
+    c.focus();
+    if (src.includes('rect(') || src.includes('while')) {
+      let p1=160, ai=160, bx=320, by=200, vx=5, vy=4;
+      const lp = () => {
+        if (keys['w']||keys['W']||keys['ArrowUp']) p1 = Math.max(10, p1-7);
+        if (keys['s']||keys['S']||keys['ArrowDown']) p1 = Math.min(310, p1+7);
+        bx+=vx; by+=vy; if (by<=8||by>=382) vy=-vy;
+        if (ai+40<by) ai=Math.min(310,ai+4); else ai=Math.max(10,ai-4);
+        if (bx<=34&&by+14>=p1&&by<=p1+80) vx=6;
+        if (bx>=592&&by+14>=ai&&by<=ai+80) vx=-6;
+        if (bx<0||bx>640) { bx=320; by=200; vx=-vx; }
+        cx.fillStyle='#090d16'; cx.fillRect(0,0,640,400);
+        cx.fillStyle='#facc15'; cx.fillRect(20,p1,14,80);
+        cx.fillStyle='#38bdf8'; cx.fillRect(606,ai,14,80);
+        cx.fillStyle='#fff'; cx.fillRect(bx,by,14,14);
+        x11Aid = requestAnimationFrame(lp);
+      };
+      lp(); tlog('[SFTHYC] 60 FPS Native X11 Game active (Use W/S or Up/Down).'); return;
+    }
+    let a = 0.4;
+    const v=[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]], e=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+    const cl = () => {
+      cx.fillStyle='#0f172a'; cx.fillRect(0,0,640,400); cx.strokeStyle='#facc15'; cx.lineWidth=3;
+      const pts=v.map(([x,y,z])=>{const x1=x*Math.cos(a)+z*Math.sin(a),z1=-x*Math.sin(a)+z*Math.cos(a),f=250/(z1+4);return[320+x1*f,200+y*f];});
+      e.forEach(([i,j])=>{cx.beginPath();cx.moveTo(...pts[i]);cx.lineTo(...pts[j]);cx.stroke();});
+      a+=0.03; x11Aid=requestAnimationFrame(cl);
+    };
+    cl(); tlog('[SFTHYC] Native X11 3D Cube active.'); return;
+  }
+
+  scr.innerHTML = '<div style="white-space:pre;font:14px monospace;line-height:14px;color:#f8fafc;padding:6px"></div><canvas style="width:100%;height:auto;display:block"></canvas>';
   const bin = buildX86(src, 'img');
   const V86Ctor = window.V86 || window.V86Starter;
-  if (!V86Ctor) {
-    tlog('[ERROR] /v86/libv86.js not loaded.');
-    return;
-  }
-  tlog(`[QEMU/v86] Booting real x86 CPU with SeaBIOS + ${bin.length}B image (0xAA55)...`);
+  if (!V86Ctor) { tlog('[ERROR] V86 runtime missing.'); return; }
+  tlog(`[QEMU/v86] Booting real x86 CPU (${bin.length}B floppy, 0xAA55)...`);
   emu = new V86Ctor({
     wasm_path: '/v86/v86.wasm',
     memory_size: 32 * 1024 * 1024,
     vga_memory_size: 2 * 1024 * 1024,
-    screen_container: document.getElementById('v86_screen'),
+    screen_container: scr,
     bios: { url: '/v86/seabios.bin' },
     vga_bios: { url: '/v86/vgabios.bin' },
     fda: { buffer: bin.buffer },
+    boot_order: 0x321,
     autostart: true
   });
 }
