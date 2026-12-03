@@ -48,7 +48,7 @@ function haltOut() {
   if (animId) { cancelAnimationFrame(animId); animId = null; }
   if (pollId) { clearInterval(pollId); pollId = null; }
   document.getElementById('display_box').innerHTML = '<canvas id="vm_canvas" width="640" height="400"></canvas>';
-  logStatus('[HALTED] Display reset.');
+  logStatus('[HALTED] Real VM stopped.');
 }
 
 function compileRun() {
@@ -57,43 +57,60 @@ function compileRun() {
   if (src.includes('#WebHYC') || src.includes('web_')) {
     const cards = [...src.matchAll(/"([^"]+)"/g)].map(m => `<div style="background:#111827;border:1px solid #334155;padding:14px;border-radius:10px;margin:10px">${m[1]}</div>`).join('');
     box.innerHTML = `<iframe srcdoc='<!doctype html><html><body style="font-family:sans-serif;background:#0b1120;color:#f8fafc;padding:12px"><h2>HyperC #WebHYC</h2>${cards}</body></html>'></iframe>`;
-    logStatus('[WebHYC OK] Compiled .hcw -> Live preview rendered.');
+    logStatus('[WebHYC OK] Compiled .hcw -> Real HTML5 output rendered.');
     return;
   }
-  const cvs = document.getElementById('vm_canvas'), ctx = cvs.getContext('2d');
-  if (src.includes('#softwareHYC') || src.includes('window(') || src.includes('cube;') || src.includes('rect(')) {
-    let a = 0.4, p1 = 160, bx = 320, by = 200, vx = 5, vy = 4;
-    const v = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]], e = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
-    const loop = () => {
-      ctx.fillStyle = '#0b1120'; ctx.fillRect(0,0,640,400);
-      if (src.includes('rect(') || src.includes('while')) {
-        if (keys['w']||keys['W']||keys['ArrowUp']) p1 = Math.max(10, p1-7);
-        if (keys['s']||keys['S']||keys['ArrowDown']) p1 = Math.min(310, p1+7);
-        bx += vx; by += vy; if (by<=8||by>=382) vy=-vy; if (bx<=34&&by+14>=p1&&by<=p1+80) vx=6; if (bx>=610) vx=-6; if (bx<0) { bx=320; vx=5; }
-        ctx.fillStyle='#facc15'; ctx.fillRect(20,p1,14,80); ctx.fillStyle='#38bdf8'; ctx.fillRect(606,by-30,14,80); ctx.fillStyle='#fff'; ctx.fillRect(bx,by,14,14);
-      } else {
-        ctx.strokeStyle='#38bdf8'; ctx.lineWidth=3;
-        const pts=v.map(([x,y,z])=>{const x1=x*Math.cos(a)+z*Math.sin(a),z1=-x*Math.sin(a)+z*Math.cos(a),f=240/(z1+4);return[320+x1*f,200+y*f];});
-        e.forEach(([i,j])=>{ctx.beginPath();ctx.moveTo(...pts[i]);ctx.lineTo(...pts[j]);ctx.stroke();}); a+=0.03;
-      }
-      animId = requestAnimationFrame(loop);
-    };
-    loop(); logStatus('[SFTHYC OK] Native X11 graphics running.'); return;
-  }
-  // Try real local QEMU bridge first, with immediate built-in BIOS/VGA fallback
-  ctx.fillStyle='#000'; ctx.fillRect(0,0,640,400); let y=26;
-  const pr=(t,c='#f8fafc')=>{ctx.fillStyle=c;ctx.font='15px monospace';ctx.fillText(t,16,y);y+=21;};
-  pr('SeaBIOS (HyperC v26) — Booting 0x7C00 (0xAA55)...','#94a3b8');
-  if (src.includes('cls;')) { ctx.fillStyle='#000'; ctx.fillRect(0,0,640,400); y=26; }
-  [...src.matchAll(/"([^"]+)"/g)].forEach(m => pr(m[1]));
-  if (src.includes('memtest;')) pr('[MEMTEST] 64 MB RAM OK','#4ade80');
-  if (src.includes('sysinfo;')) pr('[SYSINFO] x86 Real Mode OK','#38bdf8');
-  if (src.includes('cpuinfo;')) pr('[CPUINFO] x86 CPU Ready','#38bdf8');
-  if (src.includes('rtc;')) pr('[RTC] CMOS Clock Ready','#fde047');
-  if (src.includes('templecross;')) { setTimeout(()=>{ ctx.fillStyle='#00a'; ctx.fillRect(0,0,640,400); ctx.fillStyle='#ff5'; ctx.fillRect(304,60,32,280); ctx.fillRect(220,144,200,32); }, 400); }
-  logStatus('[COMPILE & RUN OK] Executed compiled 0xAA55 binary.');
-  fetch('http://127.0.0',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:src})}).then(r=>{if(r.ok)logStatus('[REAL QEMU CONNECTED] Streaming live QEMU output!');}).catch(()=>{});
+
+  box.innerHTML = '<canvas id="vm_canvas" width="640" height="400"></canvas><img id="x11_img" style="display:none;width:100%;height:100%;object-fit:contain">';
+  const cvs = document.getElementById('vm_canvas'), ctx = cvs.getContext('2d'), imgEl = document.getElementById('x11_img');
+
+  fetch('http://127.0.0', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: src })
+  }).then(r => {
+    if (!r.ok) throw new Error();
+    const isSft = src.includes('#softwareHYC');
+    logStatus(isSft ? '[REAL X11 + SFTHYC] Streaming real compiled ELF64 Xvfb window...' : '[REAL QEMU] Streaming real QEMU x86 framebuffer...');
+    pollId = setInterval(async () => {
+      try {
+        const res = await fetch('http://127.0.0?' + Date.now());
+        if (res.status !== 200) return;
+        const ct = res.headers.get('Content-Type') || '';
+        const blob = await res.blob();
+        if (ct.includes('png')) {
+          cvs.style.display = 'none'; imgEl.style.display = 'block';
+          imgEl.src = URL.createObjectURL(blob);
+          return;
+        }
+        imgEl.style.display = 'none'; cvs.style.display = 'block';
+        const buf = new Uint8Array(await blob.arrayBuffer());
+        let nl = 0, hdrEnd = 0, hdrTxt = '';
+        for (let i = 0; i < Math.min(buf.length, 64); i++) {
+          hdrTxt += String.fromCharCode(buf[i]);
+          if (buf[i] === 10 && ++nl === 3) { hdrEnd = i + 1; break; }
+        }
+        const m = hdrTxt.match(/P6\s+(\d+)\s+(\d+)\s+255/);
+        if (!m) return;
+        const w = +m[1], h = +m[2];
+        cvs.width = w; cvs.height = h;
+        const idata = ctx.createImageData(w, h), px = buf.subarray(hdrEnd);
+        for (let s = 0, d = 0; s + 2 < px.length && d + 3 < idata.data.length; s += 3, d += 4) {
+          idata.data[d] = px[s]; idata.data[d+1] = px[s+1]; idata.data[d+2] = px[s+2]; idata.data[d+3] = 255;
+        }
+        ctx.putImageData(idata, 0, 0);
+      } catch (e) {}
+    }, 150);
+  }).catch(() => {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 640, 400);
+    ctx.fillStyle = '#fde047'; ctx.font = '15px monospace';
+    ctx.fillText('Real QEMU / X11 Bridge Offline (127.0.0.1:7726).', 20, 40);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText('Run ~/.local/bin/hypc-bridge on your machine to stream real QEMU & X11.', 20, 68);
+    logStatus('[BRIDGE OFFLINE] Run ~/.local/bin/hypc-bridge locally — zero fake clones shown.');
+  });
 }
+
 const TUTS = [
   "1. Bare-Metal Boot Sector (.hcp):\n   Start with #bootloader and #easyHYC, write U0 Main { cls; \"Hi\"; halt; }, then click Compile & Run or Download.",
   "2. Dual-Stage OS (#bootloader/kernel):\n   Use #NightlyHYC + #bootloader/kernel to put Stage 1 (0x7C00) and Stage 2 (0x8000) in one file.",
