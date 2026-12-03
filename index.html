@@ -9,14 +9,14 @@
   body{font-family:system-ui,monospace;min-height:100vh;color:#f8fafc;padding-bottom:84px;
     background:radial-gradient(circle at 80% 15%,rgba(251,191,36,.5),transparent 30%),
     linear-gradient(180deg,#0c1938 0%,#1e3a8a 35%,#9d174d 62%,#090d16 63%,#020617 100%) fixed}
-  .bar{background:rgba(15,23,42,.66);backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,255,255,.2);
+  .bar{background:rgba(15,23,42,.66);border-bottom:1px solid rgba(255,255,255,.2);
     padding:10px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
   .story{max-width:1360px;margin:12px auto 0;padding:11px 16px;border-radius:12px;
     background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(15,23,42,.72));
-    backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.24);font-size:.86rem}
+    border:1px solid rgba(255,255,255,.24);font-size:.86rem}
   .grid{max-width:1360px;margin:12px auto;padding:0 14px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
   @media(max-width:940px){.grid{grid-template-columns:1fr}}
-  .win{background:rgba(15,23,42,.76);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.22);
+  .win{background:rgba(15,23,42,.76);border:1px solid rgba(255,255,255,.22);
     border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.5);overflow:hidden}
   .wt{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04));
     border-bottom:1px solid rgba(255,255,255,.15);padding:8px 14px;font-weight:700;font-size:.84rem;
@@ -39,7 +39,7 @@
   .man-body{background:rgba(2,6,23,.86);border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:12px;
     font-family:monospace;font-size:.83rem;white-space:pre-wrap;color:#e2e8f0;max-height:280px;overflow-y:auto}
   .dock{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:50;
-    background:rgba(15,23,42,.88);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.26);
+    background:rgba(15,23,42,.88);border:1px solid rgba(255,255,255,.26);
     border-radius:14px;padding:7px 12px;display:flex;gap:6px;flex-wrap:wrap;max-width:96vw;align-items:center}
   .dock button{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.05));font-size:.78rem}
 </style>
@@ -257,7 +257,7 @@ function saveProj() { const db = JSON.parse(localStorage.getItem('hyc_s') || '{}
 function loadS(k) { const db = JSON.parse(localStorage.getItem('hyc_s') || '{}'); nameEl.value = k; codeEl.value = db[k]; autoSave(); }
 function renderS() { const db = JSON.parse(localStorage.getItem('hyc_s') || '{}'); document.getElementById('slist').innerHTML = Object.keys(db).map(k => `<button onclick="loadS('${k}')">${k}.hc</button>`).join(''); }
 codeEl.value = localStorage.getItem('hyc_c') || P.easy; nameEl.value = localStorage.getItem('hyc_n') || 'hyperc_os';
-renderS(); showMan('easy');
+renderS(); bootRealX86();
 </script>
 <div style="max-width:1360px;margin:14px auto;padding:0 14px">
   <div class="win" style="background:rgba(15,23,42,.82);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:14px">
