@@ -37,6 +37,13 @@ function stopVM() {
 function bootVM() {
   stopVM();
   const src = codeEl.value;
+  fetch('http://127.0.0', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code: src })
+  }).then(r => {
+    if (r.ok) tlog('[REAL QEMU CONNECTED] Sent code to local hypc -> Launched real QEMU / Native X11 window!');
+  }).catch(() => {});
   const fmt = document.getElementById('fmt').value;
   const scr = document.getElementById('v86_screen');
   const tm = src.match(/window\("([^"]+)"\)/);
