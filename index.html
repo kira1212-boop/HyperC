@@ -16,13 +16,15 @@
     <div class="wb">
       <div class="row">
         <select id="preset" onchange="loadP()">
+          <option value="web">#WebHYC — Hostable Website (.hcw)</option>
           <option value="easy">#easyHYC — Boot + Text + Probes</option>
           <option value="vga">#easyHYC — VGA Temple Cross + Box</option>
           <option value="dual">#NightlyHYC — #bootloader/kernel</option>
           <option value="sft">#softwareHYC — Native X11 3D Cube</option>
           <option value="pong">#softwareHYC — 60 FPS Arcade Pong</option>
         </select>
-        <select id="fmt"><option value="hcp">.hcp (512B)</option><option value="img">.img (1.44MB)</option><option value="hlrt">.hlrt (Linux)</option><option value="exe">.exe (Win)</option><option value="hmrt">.hmrt (macOS)</option><option value="deb">.deb</option><option value="sh">.sh</option></select>
+        <select id="fmt"><option value="hcw">.hcw (WebHYC)</option>
+          <option value="hcp">.hcp (512B)</option><option value="img">.img (1.44MB)</option><option value="hlrt">.hlrt (Linux)</option><option value="exe">.exe (Win)</option><option value="hmrt">.hmrt (macOS)</option><option value="deb">.deb</option><option value="sh">.sh</option></select>
         <button class="run" onclick="bootVM()">Compile &amp; Run</button>
         <button class="dl" onclick="dlBin(document.getElementById('fmt').value)">Download</button>
         <button class="sv" onclick="saveProj()">Save</button>
@@ -62,5 +64,6 @@
 </div>
 <div class="dock"><b style="color:#facc15;font-size:.78rem">OS DOWNLOADS:</b><button onclick="dlBin('hlrt')">Linux (.hlrt)</button><button onclick="dlBin('exe')">Windows (.exe)</button><button onclick="dlBin('hmrt')">macOS (.hmrt)</button><button onclick="dlBin('deb')">Debian (.deb)</button><button onclick="dlBin('sh')">Arch/.sh</button><button onclick="dlBin('hcp')">Boot (.hcp)</button><button onclick="dlBin('img')">Floppy (.img)</button></div>
 <script src="/app.js"></script>
+<script src="/clicker.js"></script>
 </body>
 </html>

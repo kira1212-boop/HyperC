@@ -1,4 +1,14 @@
+
+function compileWebHYC(src) {
+  const title = (src.match(/web_title\("([^"]+)"\)/) || [,'HyperC WebHYC Site'])[1];
+  const hero  = src.match(/web_hero\("([^"]+)"\s*,\s*"([^"]+)"\)/);
+  const cards = [...src.matchAll(/web_card\("([^"]+)"\s*,\s*"([^"]+)"\)/g)];
+  const btns  = [...src.matchAll(/web_btn\("([^"]+)"\s*,\s*"([^"]+)"\)/g)];
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${title}</title><style>body{font-family:system-ui,sans-serif;background:#090d16;color:#f8fafc;max-width:860px;margin:40px auto;padding:20px}.hero{background:linear-gradient(135deg,#1e3a8a,#9d174d);padding:32px;border-radius:16px;margin-bottom:20px}.card{background:#0f172a;border:1px solid #334155;padding:18px;border-radius:12px;margin-bottom:12px}a.btn{display:inline-block;background:#0ea5e9;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700;margin-top:8px}</style></head><body><div class="hero"><h1>${hero?hero[1]:title}</h1><p>${hero?hero[2]:'Powered by HyperC #WebHYC (.hcw)'}</p></div>${cards.map(c=>`<div class="card"><h3>${c[1]}</h3><p>${c[2]}</p></div>`).join('')}${btns.map(b=>`<a class="btn" href="${b[2]}">${b[1]}</a> `).join('')}</body></html>`;
+}
+
 const P = {
+  web: '#WebHYC\n// Save as site.hcw -> Compiles to hostable website!\n\nU0 Main {\n    web_title("HyperC WebHYC Hosted Site");\n    web_hero("Built with HyperC (.hcw)", "Zero frameworks. Pure #WebHYC web hosting.");\n    web_card("Fast Bare-Metal & Web", "Compiled directly from .hcw source code.");\n    web_btn("Launch HyperC IDE", "https://pages.dev");\n    web_serve(8080);\n}',
   easy: '#bootloader\n#easyHYC\n\nU0 Main {\n    cls;\n    "HyperC v26 by Kristoff Kurt Realda Lubigan!";\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}',
   vga:  '#bootloader\n#easyHYC\n\nU0 Main {\n    vga;\n    templecross;\n    box(24, 24, 56, 36, 11);\n    pixel(160, 100, 15);\n    halt;\n}',
   dual: '#NightlyHYC\n#easyHYC\n#bootloader/kernel\n\n#bootloader\nU0 Boot {\n    cls;\n    "[STAGE 1] 0x7C00 -> Loading Kernel...";\n    memtest;\n}\n\n#kernel\nU0 Kernel {\n    "[STAGE 2] 0x8000 Active!";\n    sysinfo;\n    rtc;\n    halt;\n}',
@@ -29,6 +39,7 @@ function bootVM() {
   const src = codeEl.value;
   const scr = document.getElementById('v86_screen');
 
+  if (src.includes('#WebHYC') || src.includes('web_hero(') || src.includes('web_title(')) { const pageHtml = compileWebHYC(src); scr.innerHTML = `<iframe style="width:100%;height:320px;border:0;background:#090d16" srcdoc='${pageHtml.replace(/'/g,"&#39;")}'></iframe>`; tlog('[WebHYC] Compiled .hcw -> Live Hosted Preview Active!'); return; }
   if (src.includes('#softwareHYC') || src.includes('window(') || src.includes('cube;') || src.includes('rect(')) {
     scr.innerHTML = '<canvas id="x11_c" width="640" height="400" tabindex="0" style="width:100%;height:320px;display:block;background:#090d16"></canvas>';
     const c = document.getElementById('x11_c'), cx = c.getContext('2d');
@@ -82,7 +93,7 @@ function bootVM() {
   });
 }
 
-function dlBin(fmt) {
+function dlBin(fmt) { if (fmt === 'hcw') { const b=(nameEl.value.trim()||'site').replace(/\.[^.]+$/,''); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([codeEl.value],{type:'text/plain'})); a.download=b+'.hcw'; a.click(); tlog('[WebHYC] Saved '+b+'.hcw'); return; }
   const raw = buildX86(codeEl.value, fmt);
   let out = raw;
   if (fmt === 'hlrt') {
