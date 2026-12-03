@@ -1,69 +1,87 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HyperC v26 — Kristoff Kurt Realda Lubigan</title>
-<link rel="stylesheet" href="/style.css">
-<script src="/v86/libv86.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>HyperC v26 Studio — Kristoff Kurt Realda Lubigan</title>
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div class="bar"><b>HyperC v26 — Desktop IDE, Terminal &amp; Live QEMU</b><span style="color:#facc15;font-size:.82rem">EHYC: (26) | SHYC: (26) | NHYC: (26) | SFTHYC: (26)</span></div>
-<div class="story"><b style="color:#facc15">Creator Story:</b> Owned and built by <b style="color:#7dd3fc">Kristoff Kurt Realda Lubigan</b> at <b>12 years old</b> alongside <b>Hyper X OS</b>, <b>VISIOS</b>, <b>HXOS</b>, and bare-metal &amp; native X11 systems software.</div>
-<div class="grid">
-  <div class="win">
-    <div class="wt"><span>HyperC Compiler (0x7C00 / ELF64)</span><span style="color:#7dd3fc">Auto-Saved</span></div>
-    <div class="wb">
-      <div class="row">
-        <select id="preset" onchange="loadP()">
-          <option value="web">#WebHYC — Hostable Website (.hcw)</option>
-          <option value="easy">#easyHYC — Boot + Text + Probes</option>
-          <option value="vga">#easyHYC — VGA Temple Cross + Box</option>
+<header>
+  <div class="brand">HyperC v26 Studio</div>
+  <div class="ver">EHYC (26) | SHYC (26) | NHYC (26) | SFTHYC (26) | WebHYC</div>
+</header>
+<div class="container">
+  <div class="card">
+    <div class="card-title" style="color:#fde047">Creator Story</div>
+    <p style="font-size:.9rem;margin-top:6px">Built by <b>Kristoff Kurt Realda Lubigan</b> at age 12 alongside <b>Hyper X OS</b>, <b>VISIOS</b>, and <b>HXOS</b> — a zero-dependency bare-metal, native X11, and web compiler toolchain.</p>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-head"><span class="card-title">HyperC Source Editor</span><span style="color:#38bdf8;font-size:.8rem">Auto-Saved</span></div>
+      <div class="controls">
+        <select id="preset" onchange="loadPreset()">
+          <option value="easy">#easyHYC — Boot + VGA + Probes</option>
           <option value="dual">#NightlyHYC — #bootloader/kernel</option>
+          <option value="web">#WebHYC — Hostable Site (.hcw)</option>
           <option value="sft">#softwareHYC — Native X11 3D Cube</option>
           <option value="pong">#softwareHYC — 60 FPS Arcade Pong</option>
         </select>
-        <select id="fmt"><option value="hcw">.hcw (WebHYC)</option>
-          <option value="hcp">.hcp (512B)</option><option value="img">.img (1.44MB)</option><option value="hlrt">.hlrt (Linux)</option><option value="exe">.exe (Win)</option><option value="hmrt">.hmrt (macOS)</option><option value="deb">.deb</option><option value="sh">.sh</option></select>
-        <button class="run" onclick="bootVM()">Compile &amp; Run</button>
-        <button class="dl" onclick="dlBin(document.getElementById('fmt').value)">Download</button>
-        <button class="sv" onclick="saveProj()">Save</button>
+        <select id="fmt"><option value="hcp">.hcp (512B)</option><option value="img">.img (1.44MB)</option><option value="hcw">.hcw (Web)</option><option value="hlrt">.hlrt (Linux)</option><option value="exe">.exe (Win)</option><option value="hmrt">.hmrt (macOS)</option></select>
       </div>
-      <input id="pname" value="hyperc_os" style="width:100%;margin-bottom:6px">
+      <div class="controls">
+        <input id="fname" value="hyperc_app" placeholder="Filename..." style="flex:1">
+        <button class="btn-success" onclick="compileRun()">Compile &amp; Run</button>
+        <button class="btn-primary" onclick="downloadFile()">Download</button>
+        <button class="btn-warn" onclick="saveWork()">Save</button>
+      </div>
       <textarea id="code" oninput="autoSave()"></textarea>
-      <div id="slist" class="row" style="margin-top:6px"></div>
+      <div id="savedBar" class="controls" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title" id="outTitle">Live QEMU / VGA &amp; X11 Output</span><button onclick="haltOut()">Halt / Clear</button></div>
+      <div id="display_box"><canvas id="vm_canvas" width="640" height="400"></canvas></div>
+      <pre id="statusLog" style="margin-top:10px;height:95px">[HyperC Studio] Ready. Click Compile &amp; Run or Download.</pre>
     </div>
   </div>
-  <div class="win">
-    <div class="wt"><span id="qtitle">QEMU x86 &amp; Native X11 Display</span><button onclick="stopVM()">Halt CPU</button></div>
-    <div class="wb"><div id="v86_screen" style="background:#000;border-radius:8px;overflow:hidden;min-height:320px"><div style="white-space:pre;font:14px monospace;line-height:14px"></div><canvas style="width:100%;height:auto"></canvas></div></div>
-  </div>
-</div>
-<div class="grid">
-  <div class="win">
-    <div class="wt"><span>Interactive HyperC Terminal</span><span style="color:#86efac">hypc | sfthyc | hypc-pkg | hxman</span></div>
-    <div class="wb">
-      <pre id="termOut" style="height:170px;color:#86efac">HyperC v26 Web Shell — Type 'help', 'HYCVER', 'hypc --run', or 'hxman'</pre>
-      <div class="row" style="margin-top:6px;margin-bottom:0">
-        <input id="termIn" placeholder="Enter command (e.g. hypc -c app.hc -o app.hcp --run)..." style="flex:1" onkeydown="if(event.key==='Enter')runCmd()">
-        <button class="run" onclick="runCmd()">Run</button>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-head"><span class="card-title">HyperC Command Shell</span><span style="color:#4ade80;font-size:.8rem">hypc | sfthyc | webhyc | hxman</span></div>
+      <pre id="shellOut" style="height:175px">HyperC v26 Shell — Type 'help', 'HYCVER', 'hypc --run', or 'hxman'</pre>
+      <div class="controls" style="margin-top:8px;margin-bottom:0">
+        <input id="shellIn" placeholder="Enter command..." style="flex:1" onkeydown="if(event.key==='Enter')execShell()">
+        <button class="btn-success" onclick="execShell()">Run</button>
       </div>
     </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">Step-by-Step Compile Tutorial</span><div class="controls" style="margin:0"><button onclick="setTut(0)">1. Boot</button><button onclick="setTut(1)">2. Dual OS</button><button onclick="setTut(2)">3. X11</button><button onclick="setTut(3)">4. WebHYC</button></div></div>
+      <pre id="tutBox" style="height:218px"></pre>
+    </div>
   </div>
-  <div class="win">
-    <div class="wt"><span>Step-by-Step Compile Tutorial</span><div class="row" style="margin:0"><button onclick="showTut(0)">1. Bootloader</button><button onclick="showTut(1)">2. Dual OS</button><button onclick="showTut(2)">3. X11 GUI</button><button onclick="showTut(3)">4. Package</button></div></div>
-    <div class="wb"><pre id="tutView" style="height:208px"></pre></div>
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">HyperC v26 100-Page Reference Manual (hxman)</span>
+      <div class="controls" style="margin:0">
+        <input id="manFilter" placeholder="Search 100 pages..." oninput="searchManual()" style="width:155px">
+        <button onclick="turnPage(-1)">&lt; Prev</button>
+        <span id="pageLabel" style="font-family:monospace;color:#38bdf8">Page 1 / 100</span>
+        <button onclick="turnPage(1)">Next &gt;</button>
+        <button class="btn-primary" onclick="viewAllPages()">All 100</button>
+        <button class="btn-success" onclick="copyManualExample()">Load Code</button>
+      </div>
+    </div>
+    <pre id="manualBox">Loading 100-page manual...</pre>
   </div>
 </div>
-<div class="box">
-  <div class="row" style="justify-content:space-between">
-    <b style="color:#facc15">HyperC v26 100-Page Manual (hxman)</b>
-    <div class="row" style="margin:0"><input id="ms" placeholder="Search 100 pages..." oninput="fMan()" style="width:150px"><button onclick="sMan(-1)">&lt;</button><span id="mp" style="color:#7dd3fc">1/100</span><button onclick="sMan(1)">&gt;</button><button onclick="allMan()">All 100</button><button class="run" onclick="useEx()">Load Example</button></div>
-  </div>
-  <pre id="mv">Loading 100-page manual...</pre>
+<div class="dock">
+  <a href="/dist/install-hyperc.sh" download><button>Linux (.sh)</button></a>
+  <a href="/dist/install-hyperc-windows.bat" download><button>Windows (.bat)</button></a>
+  <a href="/dist/HyperC.app/Contents/MacOS/HyperC" download="HyperC-macOS.app"><button>macOS (.app)</button></a>
+  <a href="/dist/install-hyperc-android.sh" download><button>Android (.sh)</button></a>
+  <button class="btn-primary" onclick="downloadFile('hcw')">Download .hcw</button>
+  <button class="btn-primary" onclick="downloadFile('hcp')">Download .hcp</button>
+  <button class="btn-primary" onclick="downloadFile('img')">Download .img</button>
 </div>
-<div class="dock"><b style="color:#facc15;font-size:.78rem">INSTALL HYPERC:</b><a href="/dist/install-hyperc.sh" download><button>Linux (.sh)</button></a><a href="/dist/install-hyperc-windows.bat" download><button>Windows (.bat)</button></a><a href="/dist/HyperC.app/Contents/MacOS/HyperC" download="HyperC-macOS.app"><button>macOS (.app)</button></a><a href="/dist/install-hyperc-android.sh" download><button>Android Termux (.sh)</button></a><button onclick="dlBin('hcw')">.hcw</button><button onclick="dlBin('hcp')">.hcp</button><button onclick="dlBin('img')">.img</button></div>
 <script src="/app.js"></script>
-<script src="/clicker.js"></script>
 </body>
 </html>
