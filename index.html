@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HyperC v26 — Kristoff Kurt Realda Lubigan</title>
 <link rel="stylesheet" href="/style.css">
+<script src="/v86/libv86.js"></script>
 </head>
 <body>
 <div class="bar"><b>HyperC v26 — Desktop IDE, Terminal &amp; Live QEMU</b><span style="color:#facc15;font-size:.82rem">EHYC: (26) | SHYC: (26) | NHYC: (26) | SFTHYC: (26)</span></div>
@@ -33,7 +34,7 @@
   </div>
   <div class="win">
     <div class="wt"><span id="qtitle">QEMU x86 &amp; Native X11 Display</span><button onclick="stopVM()">Halt CPU</button></div>
-    <div class="wb"><canvas id="scr" width="640" height="400" tabindex="0"></canvas></div>
+    <div class="wb"><div id="v86_screen" style="background:#000;border-radius:8px;overflow:hidden;min-height:320px"><div style="white-space:pre;font:14px monospace;line-height:14px"></div><canvas style="width:100%;height:auto"></canvas></div></div>
   </div>
 </div>
 <div class="grid">
