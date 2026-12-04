@@ -176,3 +176,112 @@ bootX86();
 </script>
 </body>
 </html>
+<script>
+const PRESETS = {
+  easy: '#bootloader\n#easyHYC\n\nU0 Main {\n    cls;\n    "HyperC v26 Booted on Real x86 CPU!";\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}',
+  vga:  '#bootloader\n#easyHYC\n\nU0 Main {\n    vga;\n    templecross;\n    box(24, 24, 56, 36, 11);\n    pixel(160, 100, 15);\n    halt;\n}',
+  dual: '#NightlyHYC\n#easyHYC\n#bootloader/kernel\n\n#bootloader\nU0 Boot {\n    cls;\n    "[STAGE 1] 0x7C00 -> Loading Kernel...";\n    memtest;\n}\n\n#kernel\nU0 Kernel {\n    "[STAGE 2] 0x8000 Active!";\n    sysinfo;\n    rtc;\n    halt;\n}',
+  web:  '#WebHYC\n\nU0 Main {\n    "HyperC v26 #WebHYC Hosted Site";\n    "Created by Kristoff Kurt Realda Lubigan at age 12.";\n}'
+};
+const codeEl = document.getElementById('code'), statusEl = document.getElementById('status');
+let emu = null, MAN = [], FILT = [], mi = 0;
+
+function compileX86(src, fmt) {
+  const dual = src.includes('#kernel') && (src.includes('er/k') || src.includes('el/b'));
+  const raw = new Uint8Array(fmt === 'img' ? 1474560 : (dual ? 8704 : 512));
+  let p = 0;
+  const eStr = (s, org, off) => {
+    const bs = [...s].map(c => c.charCodeAt(0)).concat([13, 10, 0]);
+    raw[p++] = 0xEB; raw[p++] = bs.length;
+    const a = org + (p - off); bs.forEach(b => raw[p++] = b);
+    raw.set([0xBE, a & 255, a >> 8, 0xB4, 0x0E, 0xBB, 0x0F, 0x00, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7], p);
+    p += 17;
+  };
+  const eSec = (c, org, off) => {
+    [0xFA,0x31,0xC0,0x8E,0xD8,0x8E,0xC0,0x8E,0xD0,0xBC,0x00,0x7C,0xFB,0xFC].forEach(b => raw[p++] = b);
+    c.split('\n').forEach(r => {
+      const l = r.trim(); if (!l || l.startsWith('//') || l.startsWith('#')) return;
+      if (l === 'cls;') { raw.set([0xB8,0x03,0x00,0xCD,0x10], p); p += 5; }
+      else if (l === 'vga;') { raw.set([0xB8,0x13,0x00,0xCD,0x10], p); p += 5; }
+      else if (l === 'memtest;') eStr('[MEMTEST] 64 MB RAM OK', org, off);
+      else if (l === 'sysinfo;') eStr('[SYSINFO] x86 Real Mode OK', org, off);
+      else if (l === 'cpuinfo;') eStr('[CPUINFO] x86 CPU Ready', org, off);
+      else if (l === 'rtc;') eStr('[RTC] CMOS Clock Ready', org, off);
+      else if (l === 'templecross;') {
+        raw.set([0xB8,0x13,0x00,0xCD,0x10,0xB8,0x00,0xA0,0x8E,0xC0,0x31,0xFF,0xB9,0x00,0xFA,0xB0,0x01,0xF3,0xAA], p); p += 19;
+        raw.set([0xBF,0x18,0x26,0xBA,0x8C,0x00,0xB9,0x10,0x00,0xB0,0x0E,0xF3,0xAA,0x81,0xC7,0x30,0x01,0x4A,0x75,0xF2], p); p += 20;
+        raw.set([0xBF,0x6E,0x5A,0xBA,0x10,0x00,0xB9,0x64,0x00,0xB0,0x0E,0xF3,0xAA,0x81,0xC7,0xDC,0x00,0x4A,0x75,0xF2], p); p += 20;
+      } else if (l.startsWith('box(')) {
+        const m = l.match(/box\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\)/);
+        if (m) { const di=(+m[2])*320+(+m[1]),w=+m[3],h=+m[4],cl=(+m[5])&255,st=320-w; raw.set([0xB8,0x00,0xA0,0x8E,0xC0,0xBF,di&255,di>>8,0xBA,h&255,h>>8,0xB9,w&255,w>>8,0xB0,cl,0xF3,0xAA,0x81,0xC7,st&255,st>>8,0x4A,0x75,0xF2], p); p += 25; }
+      } else if (l.startsWith('pixel(')) {
+        const m = l.match(/pixel\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)\)/);
+        if (m) { const di=(+m[2])*320+(+m[1]),cl=(+m[3])&255; raw.set([0xB8,0x00,0xA0,0x8E,0xC0,0x26,0xC6,0x06,di&255,di>>8,cl], p); p += 11; }
+      } else if (l.startsWith('"')) { const m = l.match(/"([^"]+)"/); if (m) eStr(m[1], org, off); }
+    });
+  };
+  if (dual) {
+    const pts = src.split('#kernel'); eSec(pts[0], 0x7C00, 0);
+    raw.set([0xB8,0x10,0x02,0xB9,0x02,0x00,0x30,0xF6,0xBB,0x00,0x80,0xCD,0x13,0xEA,0x00,0x80,0x00,0x00], p);
+    raw[510] = 0x55; raw[511] = 0xAA; p = 512; eSec(pts[1], 0x8000, 512); raw[p++] = 0xFA; raw[p++] = 0xF4;
+  } else { eSec(src, 0x7C00, 0); raw[p++] = 0xFA; raw[p++] = 0xF4; raw[510] = 0x55; raw[511] = 0xAA; }
+  return raw;
+}
+
+function stopX86() {
+  if (emu) { try { emu.stop(); emu.destroy(); } catch(e) {} emu = null; }
+  document.getElementById('v86_box').innerHTML = '<div></div><canvas></canvas>';
+  statusEl.textContent = '[POWER OFF] x86 CPU halted.';
+}
+
+function bootX86() {
+  stopX86();
+  const src = codeEl.value, box = document.getElementById('v86_box');
+  if (src.includes('#WebHYC')) {
+    const cards = [...src.matchAll(/"([^"]+)"/g)].map(m => `<div style="background:#111827;border:1px solid #334155;padding:12px;border-radius:8px;margin:8px">${m[1]}</div>`).join('');
+    box.innerHTML = `<iframe style="width:100%;height:300px;border:0" srcdoc='<!doctype html><html><body style="font-family:sans-serif;background:#0b1120;color:#fff;padding:10px"><h2>HyperC #WebHYC</h2>${cards}</body></html>'></iframe>`;
+    statusEl.textContent = '[WebHYC] Rendered live website.'; return;
+  }
+  const V86Ctor = window.V86 || window.V86Starter;
+  if (!V86Ctor) { statusEl.textContent = '[ERROR] libv86.js not loaded.'; return; }
+  const bin = compileX86(src, 'img');
+  emu = new V86Ctor({
+    wasm_path: '/v86/v86.wasm',
+    memory_size: 32 * 1024 * 1024,
+    vga_memory_size: 2 * 1024 * 1024,
+    screen_container: box,
+    bios: { url: '/v86/seabios.bin' },
+    vga_bios: { url: '/v86/vgabios.bin' },
+    fda: { buffer: bin.buffer },
+    boot_order: 0x321,
+    disable_keyboard: true,
+    disable_mouse: true,
+    autostart: true
+  });
+  statusEl.textContent = `[BOOTING REAL x86] SeaBIOS executing ${bin.length}B image (0x7C00, 0xAA55)...`;
+}
+
+function dlFile(f) {
+  const fmt = f || document.getElementById('fmt').value;
+  const base = (document.getElementById('fname').value.trim() || 'hyperc').replace(/\.[^.]+$/, '');
+  const blob = fmt === 'hcw' ? new Blob([codeEl.value]) : new Blob([compileX86(codeEl.value, fmt)]);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${base}.${fmt}`; a.click();
+  statusEl.textContent = `[DOWNLOAD] Saved ${base}.${fmt} (${blob.size} bytes).`;
+}
+
+function setPreset() { codeEl.value = PRESETS[document.getElementById('preset').value]; localStorage.setItem('hyc_src', codeEl.value); bootX86(); }
+function saveCode() { const db = JSON.parse(localStorage.getItem('hyc_db') || '{}'); db[document.getElementById('fname').value || 'app'] = codeEl.value; localStorage.setItem('hyc_db', JSON.stringify(db)); renderSaved(); }
+function renderSaved() { const db = JSON.parse(localStorage.getItem('hyc_db') || '{}'); document.getElementById('saved').innerHTML = Object.keys(db).map(k => `<button onclick="codeEl.value=JSON.parse(localStorage.getItem('hyc_db'))['${k}'];bootX86()">${k}.hc</button>`).join(''); }
+
+fetch('/manuals.json').then(r => r.json()).then(d => { MAN = d; FILT = d; showMan(); });
+function showMan() { if (!FILT.length) return; mi = Math.max(0, Math.min(mi, FILT.length - 1)); const p = FILT[mi]; document.getElementById('mp').textContent = `${p.page}/100`; document.getElementById('mview').textContent = `PAGE ${p.page}/100 | ${p.chapter} — ${p.title}\n\n${p.desc}\n\n${p.example}`; }
+function stepMan(d) { mi += d; showMan(); }
+function filterMan() { const q = document.getElementById('mq').value.toLowerCase(); FILT = MAN.filter(p => (p.chapter + p.title + p.desc + p.example).toLowerCase().includes(q)); mi = 0; showMan(); }
+function loadManCode() { if (FILT[mi]) { codeEl.value = FILT[mi].example; bootX86(); } }
+
+codeEl.value = localStorage.getItem('hyc_src') || PRESETS.easy;
+renderSaved();
+bootX86();
+</script>
+</body>
+</html>
