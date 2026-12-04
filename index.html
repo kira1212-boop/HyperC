@@ -13,31 +13,34 @@ const sftCodeEl = document.getElementById('sftCode'), sftStatEl = document.getEl
 let sftEmu = null;
 
 function stopSft() {
-  if (sftEmu) { try { sftEmu.stop(); sftEmu.destroy(); } catch(e) {} sftEmu = null; }
-  document.getElementById('sft_box').innerHTML = '<div></div><canvas></canvas>';
-  sftStatEl.textContent = '[X11 CLOSED] #softwareHYC instance stopped.';
+  document.getElementById('sft_box').innerHTML = '';
+  sftStatEl.textContent = '[SFTHYC] Cleared.';
+}
+
+function renderSftInfo() {
+  const src = sftCodeEl.value;
+  const elf = compileELF64(src);
+  const title = (src.match(/window\("([^"]+)"\)/) || [,'HyperC X11 Window'])[1];
+  const hex = [...elf.slice(0, 64)].map(b => b.toString(16).padStart(2, '0')).join(' ');
+  const box = document.getElementById('sft_box');
+  box.innerHTML = `<div style="padding:14px;font-family:monospace;color:#e2e8f0;line-height:1.55">
+    <div style="color:#4ade80;font-weight:bold;margin-bottom:6px">[REAL ELF64 BINARY COMPILED] ${elf.length} bytes (x86-64 Linux)</div>
+    <div style="color:#94a3b8;font-size:.8rem;margin-bottom:8px">Target Window: <span style="color:#38bdf8">${title}</span> | Entry: <span style="color:#fde047">0x400078</span></div>
+    <div style="background:#030712;border:1px solid #1f2937;padding:8px;border-radius:6px;font-size:.78rem;color:#7dd3fc;margin-bottom:10px;word-break:break-all">
+      <b>ELF64 Header (7F 45 4C 46):</b><br>${hex}
+    </div>
+    <div style="font-size:.82rem;color:#cbd5e1">
+      <b>Why X11 isn't booted in v86:</b> Linux ELF64 binaries require a 64-bit Linux kernel + X11 server.<br>
+      Click <b>Download .hlrt (ELF64)</b> and run on Linux:<br>
+      <span style="color:#fde047">chmod +x x11_app.hlrt &amp;&amp; ./x11_app.hlrt</span> (or <span style="color:#fde047">sfthyc -c app.hc -o app.hlrt --run</span>)
+    </div>
+  </div>`;
+  sftStatEl.textContent = `[SFTHYC ELF64] Compiled real ${elf.length}-byte x86-64 Linux binary.`;
 }
 
 function bootSft() {
-  stopSft();
-  const V86Ctor = window.V86 || window.V86Starter;
-  if (!V86Ctor) { sftStatEl.textContent = '[ERROR] libv86.js missing.'; return; }
-  const src = sftCodeEl.value;
-  const bin = compileX86(src, 'img');
-  sftEmu = new V86Ctor({
-    wasm_path: '/v86/v86.wasm',
-    memory_size: 32 * 1024 * 1024,
-    vga_memory_size: 2 * 1024 * 1024,
-    screen_container: document.getElementById('sft_box'),
-    bios: { url: '/v86/seabios.bin' },
-    vga_bios: { url: '/v86/vgabios.bin' },
-    fda: { buffer: bin.buffer },
-    boot_order: 0x321,
-    disable_keyboard: true,
-    disable_mouse: true,
-    autostart: true
-  });
-  sftStatEl.textContent = `[SFTHYC X11] Compiled & booted real X11 window binary (${bin.length}B).`;
+  renderSftInfo();
+  dlSftElf();
 }
 
 function dlSftElf() {
@@ -118,7 +121,7 @@ sftCodeEl.value = localStorage.getItem('hyc_sft_src') || SFT_PRESETS.cube;
         <option value="cube">#softwareHYC — Native X11 Window + 3D Cube</option>
         <option value="pong">#softwareHYC — 60 FPS Arcade Game (pong.hc)</option>
       </select>
-      <button class="go" onclick="bootSft()">Compile &amp; Run X11</button>
+      <button class="go" onclick="bootSft()">Compile &amp; Download .hlrt</button>
       <button class="dl" onclick="dlSftElf()">Download .hlrt (ELF64)</button>
     </div>
     <input id="sftName" value="x11_app" style="width:100%;margin-bottom:8px">
@@ -243,7 +246,7 @@ function dlFile(f) {
 }
 
 function setPreset() { codeEl.value = PRESETS[document.getElementById('preset').value]; localStorage.setItem('hyc_src', codeEl.value); bootX86();
-bootSft(); }
+renderSftInfo(); }
 function saveCode() { const db = JSON.parse(localStorage.getItem('hyc_db') || '{}'); db[document.getElementById('fname').value || 'app'] = codeEl.value; localStorage.setItem('hyc_db', JSON.stringify(db)); renderSaved(); }
 function renderSaved() { const db = JSON.parse(localStorage.getItem('hyc_db') || '{}'); document.getElementById('saved').innerHTML = Object.keys(db).map(k => `<button onclick="codeEl.value=JSON.parse(localStorage.getItem('hyc_db'))['${k}'];bootX86()">${k}.hc</button>`).join(''); }
 
@@ -252,12 +255,12 @@ function showMan() { if (!FILT.length) return; mi = Math.max(0, Math.min(mi, FIL
 function stepMan(d) { mi += d; showMan(); }
 function filterMan() { const q = document.getElementById('mq').value.toLowerCase(); FILT = MAN.filter(p => (p.chapter + p.title + p.desc + p.example).toLowerCase().includes(q)); mi = 0; showMan(); }
 function loadManCode() { if (FILT[mi]) { codeEl.value = FILT[mi].example; bootX86();
-bootSft(); } }
+renderSftInfo(); } }
 
 codeEl.value = localStorage.getItem('hyc_src') || PRESETS.easy;
 renderSaved();
 bootX86();
-bootSft();
+renderSftInfo();
 
 const SFT_PRESETS = {
   cube: '#softwareHYC\n\nU0 Main {\n    window("HyperC v26 Pure X11 Window!");\n    cube;\n}',
@@ -409,7 +412,7 @@ function dlFile(f) {
 }
 
 function setPreset() { codeEl.value = PRESETS[document.getElementById('preset').value]; localStorage.setItem('hyc_src', codeEl.value); bootX86();
-bootSft(); }
+renderSftInfo(); }
 function saveCode() { const db = JSON.parse(localStorage.getItem('hyc_db') || '{}'); db[document.getElementById('fname').value || 'app'] = codeEl.value; localStorage.setItem('hyc_db', JSON.stringify(db)); renderSaved(); }
 function renderSaved() { const db = JSON.parse(localStorage.getItem('hyc_db') || '{}'); document.getElementById('saved').innerHTML = Object.keys(db).map(k => `<button onclick="codeEl.value=JSON.parse(localStorage.getItem('hyc_db'))['${k}'];bootX86()">${k}.hc</button>`).join(''); }
 
@@ -418,12 +421,12 @@ function showMan() { if (!FILT.length) return; mi = Math.max(0, Math.min(mi, FIL
 function stepMan(d) { mi += d; showMan(); }
 function filterMan() { const q = document.getElementById('mq').value.toLowerCase(); FILT = MAN.filter(p => (p.chapter + p.title + p.desc + p.example).toLowerCase().includes(q)); mi = 0; showMan(); }
 function loadManCode() { if (FILT[mi]) { codeEl.value = FILT[mi].example; bootX86();
-bootSft(); } }
+renderSftInfo(); } }
 
 codeEl.value = localStorage.getItem('hyc_src') || PRESETS.easy;
 renderSaved();
 bootX86();
-bootSft();
+renderSftInfo();
 
 const SFT_PRESETS = {
   cube: '#softwareHYC\n\nU0 Main {\n    window("HyperC v26 Pure X11 Window!");\n    cube;\n}',
