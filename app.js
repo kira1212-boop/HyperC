@@ -44,8 +44,6 @@ function downloadFile(forcedFmt) {
 }
 
 let emu = null;
-let emu = null;
-let emu = null;
 function haltOut() {
   if (emu) { try { emu.stop(); emu.destroy(); } catch(e) {} emu = null; }
   document.getElementById('display_box').innerHTML = '';
@@ -57,19 +55,18 @@ function compileRun() {
   const src = codeEl.value, box = document.getElementById('display_box');
   if (src.includes('#WebHYC') || src.includes('web_')) {
     const cards = [...src.matchAll(/"([^"]+)"/g)].map(m => `<div style="background:#111827;border:1px solid #334155;padding:14px;border-radius:10px;margin:10px">${m[1]}</div>`).join('');
-    box.innerHTML = `<iframe srcdoc='<!doctype html><html><body style="font-family:sans-serif;background:#0b1120;color:#f8fafc;padding:12px"><h2>HyperC #WebHYC</h2>${cards}</body></html>'></iframe>`;
-    logStatus('[WebHYC] Real HTML5 output rendered.');
+    box.innerHTML = `<iframe style="width:100%;height:100%;border:0" srcdoc='<!doctype html><html><body style="font-family:sans-serif;background:#0b1120;color:#f8fafc;padding:12px"><h2>HyperC #WebHYC</h2>${cards}</body></html>'></iframe>`;
+    logStatus('[WebHYC] Compiled .hcw -> Real HTML5 rendered.');
     return;
   }
 
   const V86Ctor = window.V86 || window.V86Starter;
   if (!V86Ctor) {
-    logStatus('[ERROR] /v86/libv86.js failed to load.');
+    logStatus('[ERROR] /v86/libv86.js missing.');
     return;
   }
 
-  // Real v86 screen_container: div for 80x25 BIOS text mode + canvas for VGA Mode 13h
-  box.innerHTML = '<div id="v86_screen" style="width:100%;height:100%;background:#000;overflow:hidden"><div style="white-space:pre;font:14px monospace;line-height:15px;color:#fff;padding:6px"></div><canvas style="width:100%;height:100%;image-rendering:pixelated"></canvas></div>';
+  box.innerHTML = '<div id="v86_screen" style="width:100%;height:100%;background:#000"><div style="white-space:pre;font:14px monospace;line-height:15px;color:#fff;padding:8px"></div><canvas style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated"></canvas></div>';
 
   const bin = buildBinaryBytes(src, 'img');
   emu = new V86Ctor({
@@ -85,7 +82,7 @@ function compileRun() {
     disable_mouse: true,
     autostart: true
   });
-  logStatus(`[REAL x86 CPU] Booting compiled ${bin.length}B floppy image (0x7C00, 0xAA55) in v86...`);
+  emu.add_listener('emulator-started', () => logStatus(`[REAL x86 CPU] SeaBIOS booting compiled ${bin.length}B image (0x7C00, 0xAA55)...`));
 }
 
 const TUTS = [
