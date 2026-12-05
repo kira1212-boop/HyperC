@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -e
 
-REPO_URL="https://github.com"
+USER="kira1212-boop"
+REPO="HyperC"
+REPO_URL="https://github.com{USER}/${REPO}.git"
 INSTALL_DIR="$HOME/HyperC"
 
 if [ -n "$PREFIX" ] && [ -d "$PREFIX/bin" ]; then
@@ -13,20 +15,18 @@ else
 fi
 
 echo "=================================================="
-echo " HyperC v26 Online Installer — $TARGET"
+echo " HyperC v26 Installer — $TARGET"
 echo "=================================================="
 
 mkdir -p "$BIN_DIR"
 
 if [ -d "$INSTALL_DIR/.git" ]; then
-    echo "[1/3] Updating existing HyperC repository..."
+    git -C "$INSTALL_DIR" remote set-url origin "$REPO_URL"
     git -C "$INSTALL_DIR" pull --ff-only
 else
-    echo "[1/3] Cloning HyperC v26 from GitHub..."
     git clone --depth 1 "$REPO_URL" "$INSTALL_DIR"
 fi
 
-echo "[2/3] Installing HyperC compilers & tools to $BIN_DIR..."
 for tool in hypc easyHYC sfthyc hypc-pkg webhyc hxman HYCVER; do
     if [ -f "$INSTALL_DIR/bin/$tool" ]; then
         cp -f "$INSTALL_DIR/bin/$tool" "$BIN_DIR/$tool"
@@ -34,14 +34,9 @@ for tool in hypc easyHYC sfthyc hypc-pkg webhyc hxman HYCVER; do
     fi
 done
 
-echo "[3/3] Configuring PATH..."
 if [[ ":$PATH:" != *":$BIN_DIR:"* ]]; then
     echo "export PATH=\"$BIN_DIR:\$PATH\"" >> "$HOME/.bashrc" 2>/dev/null || true
     echo "export PATH=\"$BIN_DIR:\$PATH\"" >> "$HOME/.zshrc" 2>/dev/null || true
 fi
 
-echo "=================================================="
-echo " [OK] HyperC v26 installed successfully!"
-echo " Run: HYCVER"
-echo " Compile: hypc -c app.hc -o app.hcp --run"
-echo "=================================================="
+echo "[OK] HyperC v26 installed! Run: HYCVER"
