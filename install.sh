@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -e
 
-USER="kira1212-boop"
-REPO="HyperC"
-REPO_URL="https://github.com{USER}/${REPO}.git"
+GH_HOST="github.com"
+GH_USER="kira1212-boop"
+GH_REPO="HyperC"
+REPO_URL="https://${GH_HOST}/${GH_USER}/${GH_REPO}.git"
 INSTALL_DIR="$HOME/HyperC"
 
 if [ -n "$PREFIX" ] && [ -d "$PREFIX/bin" ]; then

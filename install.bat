@@ -1,8 +1,9 @@
 @echo off
 setlocal
+set "GH_HOST=github.com"
 set "GH_USER=kira1212-boop"
 set "GH_REPO=HyperC"
-set "REPO_URL=https://github.com"
+set "REPO_URL=https://%GH_HOST%/%GH_USER%/%GH_REPO%.git"
 set "INSTALL_DIR=%USERPROFILE%\HyperC"
 
 if exist "%INSTALL_DIR%\.git" (
