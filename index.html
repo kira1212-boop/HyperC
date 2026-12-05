@@ -134,7 +134,16 @@ function bootSft() {
     vars[m[1]] = parseInt(m[2], 10);
   }
 
-  const loopMatch = src.match(/while\s*\(1\)\s*\{([\s\S]*)\}/);
+  const wIdx = src.search(/while\s*\(\s*1\s*\)\s*\{/);
+  let loopMatch = null;
+  if (wIdx !== -1) {
+    let bStart = src.indexOf('{', wIdx), depth = 0, bEnd = -1;
+    for (let i = bStart; i < src.length; i++) {
+      if (src[i] === '{') depth++;
+      else if (src[i] === '}') { depth--; if (depth === 0) { bEnd = i; break; } }
+    }
+    if (bEnd !== -1) loopMatch = [null, src.slice(bStart + 1, bEnd)];
+  }
   if (loopMatch) {
     let body = loopMatch[1]
       .replace(/\/\/.*$/gm, '')
@@ -142,7 +151,7 @@ function bootSft() {
       .replace(/key_down/g, "(sftKeys['s']||sftKeys['S']||sftKeys['ArrowDown'])")
       .replace(/key_quit/g, "(sftKeys['Escape']||sftKeys['q'])")
       .replace(/clear\s*;/g, "ctx.fillStyle='#090d16';ctx.fillRect(0,0,640,400);")
-      .replace(/sleep\s*\([^)]*\)\s*;/g, "")
+      .replace(/sleep\s*\([^)]*\)\s*;/g, "").replace(/\bbreak\s*;/g, "stopSft(); return;")
       .replace(/rect\s*\(([^,]+),([^,]+),([^,]+),([^)]+)\)\s*;/g, "ctx.fillStyle='#38bdf8';ctx.fillRect($1,$2,$3,$4);");
 
     const names = Object.keys(vars);
