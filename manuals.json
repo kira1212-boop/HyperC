@@ -1,1 +1,702 @@
-[{"page": 1, "chapter": "CH.1: Architecture", "title": "U0 Main & Statement Syntax", "desc": "Every HyperC program enters at U0 Main { ... } with semicolon-terminated statements and // comments.", "example": "#easyHYC\nU0 Main {\n    cls;\n    \"Hello, HyperC v26!\";\n    halt;\n}"}, {"page": 2, "chapter": "CH.1: Architecture", "title": "#bootloader & .hcp Format", "desc": "Compiles directly into a 512-byte bootable x86 sector loaded at 0x0000:0x7C00 with 0xAA55 signature.", "example": "#bootloader\nU0 Main {\n    cls;\n    \"Booted from BIOS!\";\n    halt;\n}"}, {"page": 3, "chapter": "CH.1: Architecture", "title": "x86 Real-Mode Memory Map", "desc": "0x7C00 Bootloader | 0x8000 Kernel | 0xA000 VGA 320x200 | 0xB800 Text 80x25.", "example": "#sourceHYC\nU0 Main {\n    asm {\n        BITS 16\n        org 0x7C00\n        mov ax, 0xB800\n        mov es, ax\n        mov word [es:0], 0x1F48\n        cli\n        hlt\n    }\n}"}, {"page": 4, "chapter": "CH.2: #easyHYC", "title": "cls; & \"text\"; (BIOS Video)", "desc": "cls; clears 80x25 screen (INT 10h AX=0x0003). \"text\"; prints string via INT 10h AH=0x0E.", "example": "#bootloader\nU0 Main {\n    cls;\n    \"Line 1\";\n    \"Line 2\";\n    halt;\n}"}, {"page": 5, "chapter": "CH.2: #easyHYC", "title": "memtest; sysinfo; cpuinfo; rtc;", "desc": "Hardware probes for physical RAM, x86 real-mode status, CPU readiness, and CMOS clock.", "example": "#bootloader\nU0 Main {\n    cls;\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}"}, {"page": 6, "chapter": "CH.2: #easyHYC", "title": "tone(freq, ms); & beep;", "desc": "Programs PIT Channel 2 (0x43/0x42) and PC speaker gate (0x61) for bare-metal audio.", "example": "#bootloader\n#easyHYC\nU0 Main {\n    tone(30, 300);\n    tone(20, 400);\n    beep;\n    halt;\n}"}, {"page": 7, "chapter": "CH.3: VGA Graphics", "title": "vga; & pixel(x, y, color);", "desc": "vga; enters 320x200 256-color Mode 13h. pixel(x,y,c); writes to 0xA000:Y*320+X.", "example": "#bootloader\nU0 Main {\n    vga;\n    pixel(160, 100, 14);\n    halt;\n}"}, {"page": 8, "chapter": "CH.3: VGA Graphics", "title": "box(x, y, w, h, color); & templecross;", "desc": "Draws filled VGA rectangles or full-screen royal-blue backdrop with golden Temple Cross.", "example": "#bootloader\nU0 Main {\n    templecross;\n    box(24, 24, 56, 36, 11);\n    halt;\n}"}, {"page": 9, "chapter": "CH.4: #NightlyHYC", "title": "#add / #into / #header (.hch)", "desc": "Expands modular .hch headers from ~/HyperC/include/ before compilation.", "example": "#NightlyHYC\n#easyHYC\n#add \"every.hch\"\nU0 Main {\n    \"All .hch modules active!\";\n    halt;\n}"}, {"page": 10, "chapter": "CH.4: #NightlyHYC", "title": "#bootloader/kernel Single-File OS", "desc": "Splits 1 .hc file into Stage 1 (0x7C00) and Stage 2 (0x8000) with automatic INT 13h loading.", "example": "#NightlyHYC\n#easyHYC\n#bootloader/kernel\n#bootloader U0 Boot { cls; \"Stage 1\"; memtest; }\n#kernel U0 Kernel { \"Stage 2\"; sysinfo; rtc; halt; }"}, {"page": 11, "chapter": "CH.5: #sourceHYC", "title": "Raw Assembly & #AFP Custom CPUs", "desc": "Compile 16/32/64-bit NASM assembly inside asm { ... } or target #AFP #[ArchName].", "example": "#sourceHYC\nU0 Main {\n    asm { BITS 16; org 0x7C00; mov ax, 0x0013; int 0x10; cli; hlt }\n}"}, {"page": 12, "chapter": "CH.6: #softwareHYC", "title": "Native X11/Wayland GUI & 3D Cube", "desc": "Opens native 640x480 X11 window with custom title and 3D wireframe cube (Zero Python/C).", "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC v26 Native X11 Window!\");\n    cube;\n}"}, {"page": 13, "chapter": "CH.6: #softwareHYC", "title": "60 FPS Arcade Games (pong.hc)", "desc": "Uses while(1), key_up, key_down, key_quit, clear;, rect(x,y,w,h);, and sleep(16);.", "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC Pong\");\n    I64 p1_y = 160;\n    while (1) {\n        if (key_up) p1_y -= 7;\n        if (key_down) p1_y += 7;\n        clear;\n        rect(20, p1_y, 14, 80);\n        sleep(16);\n    }\n}"}, {"page": 14, "chapter": "CH.7: #softwareHYC", "title": "50 App, Enterprise, Ring & Memory Keywords", "desc": "game_init; ui_box; net_socket; http_serve; ring_check; ring0_gate; mem_alloc; zero_wipe; ffi_call;", "example": "#softwareHYC\nU0 Main {\n    app_init;\n    net_socket;\n    ring_check;\n    mem_alloc;\n}"}, {"page": 15, "chapter": "CH.8: Packaging", "title": "hypc-pkg Cross-OS Packager", "desc": "Builds .hcp, .img, .iso, .hlrt, .exe, .hmrt, .deb, .aur, .sh, .bat, and .zip packages.", "example": "hypc-pkg -c app.hc -o app.exe --exe\nhypc-pkg -c app.hc -o app.deb --deb"}, {"page": 16, "chapter": "CH.1: Architecture", "title": "U0 Main & Statement Syntax", "desc": "Every HyperC program enters at U0 Main { ... } with semicolon-terminated statements and // comments.", "example": "#easyHYC\nU0 Main {\n    cls;\n    \"Hello, HyperC v26!\";\n    halt;\n}"}, {"page": 17, "chapter": "CH.1: Architecture", "title": "#bootloader & .hcp Format", "desc": "Compiles directly into a 512-byte bootable x86 sector loaded at 0x0000:0x7C00 with 0xAA55 signature.", "example": "#bootloader\nU0 Main {\n    cls;\n    \"Booted from BIOS!\";\n    halt;\n}"}, {"page": 18, "chapter": "CH.1: Architecture", "title": "x86 Real-Mode Memory Map", "desc": "0x7C00 Bootloader | 0x8000 Kernel | 0xA000 VGA 320x200 | 0xB800 Text 80x25.", "example": "#sourceHYC\nU0 Main {\n    asm {\n        BITS 16\n        org 0x7C00\n        mov ax, 0xB800\n        mov es, ax\n        mov word [es:0], 0x1F48\n        cli\n        hlt\n    }\n}"}, {"page": 19, "chapter": "CH.2: #easyHYC", "title": "cls; & \"text\"; (BIOS Video)", "desc": "cls; clears 80x25 screen (INT 10h AX=0x0003). \"text\"; prints string via INT 10h AH=0x0E.", "example": "#bootloader\nU0 Main {\n    cls;\n    \"Line 1\";\n    \"Line 2\";\n    halt;\n}"}, {"page": 20, "chapter": "CH.2: #easyHYC", "title": "memtest; sysinfo; cpuinfo; rtc;", "desc": "Hardware probes for physical RAM, x86 real-mode status, CPU readiness, and CMOS clock.", "example": "#bootloader\nU0 Main {\n    cls;\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}"}, {"page": 21, "chapter": "CH.2: #easyHYC", "title": "tone(freq, ms); & beep;", "desc": "Programs PIT Channel 2 (0x43/0x42) and PC speaker gate (0x61) for bare-metal audio.", "example": "#bootloader\n#easyHYC\nU0 Main {\n    tone(30, 300);\n    tone(20, 400);\n    beep;\n    halt;\n}"}, {"page": 22, "chapter": "CH.3: VGA Graphics", "title": "vga; & pixel(x, y, color);", "desc": "vga; enters 320x200 256-color Mode 13h. pixel(x,y,c); writes to 0xA000:Y*320+X.", "example": "#bootloader\nU0 Main {\n    vga;\n    pixel(160, 100, 14);\n    halt;\n}"}, {"page": 23, "chapter": "CH.3: VGA Graphics", "title": "box(x, y, w, h, color); & templecross;", "desc": "Draws filled VGA rectangles or full-screen royal-blue backdrop with golden Temple Cross.", "example": "#bootloader\nU0 Main {\n    templecross;\n    box(24, 24, 56, 36, 11);\n    halt;\n}"}, {"page": 24, "chapter": "CH.4: #NightlyHYC", "title": "#add / #into / #header (.hch)", "desc": "Expands modular .hch headers from ~/HyperC/include/ before compilation.", "example": "#NightlyHYC\n#easyHYC\n#add \"every.hch\"\nU0 Main {\n    \"All .hch modules active!\";\n    halt;\n}"}, {"page": 25, "chapter": "CH.4: #NightlyHYC", "title": "#bootloader/kernel Single-File OS", "desc": "Splits 1 .hc file into Stage 1 (0x7C00) and Stage 2 (0x8000) with automatic INT 13h loading.", "example": "#NightlyHYC\n#easyHYC\n#bootloader/kernel\n#bootloader U0 Boot { cls; \"Stage 1\"; memtest; }\n#kernel U0 Kernel { \"Stage 2\"; sysinfo; rtc; halt; }"}, {"page": 26, "chapter": "CH.5: #sourceHYC", "title": "Raw Assembly & #AFP Custom CPUs", "desc": "Compile 16/32/64-bit NASM assembly inside asm { ... } or target #AFP #[ArchName].", "example": "#sourceHYC\nU0 Main {\n    asm { BITS 16; org 0x7C00; mov ax, 0x0013; int 0x10; cli; hlt }\n}"}, {"page": 27, "chapter": "CH.6: #softwareHYC", "title": "Native X11/Wayland GUI & 3D Cube", "desc": "Opens native 640x480 X11 window with custom title and 3D wireframe cube (Zero Python/C).", "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC v26 Native X11 Window!\");\n    cube;\n}"}, {"page": 28, "chapter": "CH.6: #softwareHYC", "title": "60 FPS Arcade Games (pong.hc)", "desc": "Uses while(1), key_up, key_down, key_quit, clear;, rect(x,y,w,h);, and sleep(16);.", "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC Pong\");\n    I64 p1_y = 160;\n    while (1) {\n        if (key_up) p1_y -= 7;\n        if (key_down) p1_y += 7;\n        clear;\n        rect(20, p1_y, 14, 80);\n        sleep(16);\n    }\n}"}, {"page": 29, "chapter": "CH.7: #softwareHYC", "title": "50 App, Enterprise, Ring & Memory Keywords", "desc": "game_init; ui_box; net_socket; http_serve; ring_check; ring0_gate; mem_alloc; zero_wipe; ffi_call;", "example": "#softwareHYC\nU0 Main {\n    app_init;\n    net_socket;\n    ring_check;\n    mem_alloc;\n}"}, {"page": 30, "chapter": "CH.8: Packaging", "title": "hypc-pkg Cross-OS Packager", "desc": "Builds .hcp, .img, .iso, .hlrt, .exe, .hmrt, .deb, .aur, .sh, .bat, and .zip packages.", "example": "hypc-pkg -c app.hc -o app.exe --exe\nhypc-pkg -c app.hc -o app.deb --deb"}, {"page": 31, "chapter": "CH.1: Architecture", "title": "U0 Main & Statement Syntax", "desc": "Every HyperC program enters at U0 Main { ... } with semicolon-terminated statements and // comments.", "example": "#easyHYC\nU0 Main {\n    cls;\n    \"Hello, HyperC v26!\";\n    halt;\n}"}, {"page": 32, "chapter": "CH.1: Architecture", "title": "#bootloader & .hcp Format", "desc": "Compiles directly into a 512-byte bootable x86 sector loaded at 0x0000:0x7C00 with 0xAA55 signature.", "example": "#bootloader\nU0 Main {\n    cls;\n    \"Booted from BIOS!\";\n    halt;\n}"}, {"page": 33, "chapter": "CH.1: Architecture", "title": "x86 Real-Mode Memory Map", "desc": "0x7C00 Bootloader | 0x8000 Kernel | 0xA000 VGA 320x200 | 0xB800 Text 80x25.", "example": "#sourceHYC\nU0 Main {\n    asm {\n        BITS 16\n        org 0x7C00\n        mov ax, 0xB800\n        mov es, ax\n        mov word [es:0], 0x1F48\n        cli\n        hlt\n    }\n}"}, {"page": 34, "chapter": "CH.2: #easyHYC", "title": "cls; & \"text\"; (BIOS Video)", "desc": "cls; clears 80x25 screen (INT 10h AX=0x0003). \"text\"; prints string via INT 10h AH=0x0E.", "example": "#bootloader\nU0 Main {\n    cls;\n    \"Line 1\";\n    \"Line 2\";\n    halt;\n}"}, {"page": 35, "chapter": "CH.2: #easyHYC", "title": "memtest; sysinfo; cpuinfo; rtc;", "desc": "Hardware probes for physical RAM, x86 real-mode status, CPU readiness, and CMOS clock.", "example": "#bootloader\nU0 Main {\n    cls;\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}"}, {"page": 36, "chapter": "CH.2: #easyHYC", "title": "tone(freq, ms); & beep;", "desc": "Programs PIT Channel 2 (0x43/0x42) and PC speaker gate (0x61) for bare-metal audio.", "example": "#bootloader\n#easyHYC\nU0 Main {\n    tone(30, 300);\n    tone(20, 400);\n    beep;\n    halt;\n}"}, {"page": 37, "chapter": "CH.3: VGA Graphics", "title": "vga; & pixel(x, y, color);", "desc": "vga; enters 320x200 256-color Mode 13h. pixel(x,y,c); writes to 0xA000:Y*320+X.", "example": "#bootloader\nU0 Main {\n    vga;\n    pixel(160, 100, 14);\n    halt;\n}"}, {"page": 38, "chapter": "CH.3: VGA Graphics", "title": "box(x, y, w, h, color); & templecross;", "desc": "Draws filled VGA rectangles or full-screen royal-blue backdrop with golden Temple Cross.", "example": "#bootloader\nU0 Main {\n    templecross;\n    box(24, 24, 56, 36, 11);\n    halt;\n}"}, {"page": 39, "chapter": "CH.4: #NightlyHYC", "title": "#add / #into / #header (.hch)", "desc": "Expands modular .hch headers from ~/HyperC/include/ before compilation.", "example": "#NightlyHYC\n#easyHYC\n#add \"every.hch\"\nU0 Main {\n    \"All .hch modules active!\";\n    halt;\n}"}, {"page": 40, "chapter": "CH.4: #NightlyHYC", "title": "#bootloader/kernel Single-File OS", "desc": "Splits 1 .hc file into Stage 1 (0x7C00) and Stage 2 (0x8000) with automatic INT 13h loading.", "example": "#NightlyHYC\n#easyHYC\n#bootloader/kernel\n#bootloader U0 Boot { cls; \"Stage 1\"; memtest; }\n#kernel U0 Kernel { \"Stage 2\"; sysinfo; rtc; halt; }"}, {"page": 41, "chapter": "CH.5: #sourceHYC", "title": "Raw Assembly & #AFP Custom CPUs", "desc": "Compile 16/32/64-bit NASM assembly inside asm { ... } or target #AFP #[ArchName].", "example": "#sourceHYC\nU0 Main {\n    asm { BITS 16; org 0x7C00; mov ax, 0x0013; int 0x10; cli; hlt }\n}"}, {"page": 42, "chapter": "CH.6: #softwareHYC", "title": "Native X11/Wayland GUI & 3D Cube", "desc": "Opens native 640x480 X11 window with custom title and 3D wireframe cube (Zero Python/C).", "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC v26 Native X11 Window!\");\n    cube;\n}"}, {"page": 43, "chapter": "CH.6: #softwareHYC", "title": "60 FPS Arcade Games (pong.hc)", "desc": "Uses while(1), key_up, key_down, key_quit, clear;, rect(x,y,w,h);, and sleep(16);.", "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC Pong\");\n    I64 p1_y = 160;\n    while (1) {\n        if (key_up) p1_y -= 7;\n        if (key_down) p1_y += 7;\n        clear;\n        rect(20, p1_y, 14, 80);\n        sleep(16);\n    }\n}"}, {"page": 44, "chapter": "CH.7: #softwareHYC", "title": "50 App, Enterprise, Ring & Memory Keywords", "desc": "game_init; ui_box; net_socket; http_serve; ring_check; ring0_gate; mem_alloc; zero_wipe; ffi_call;", "example": "#softwareHYC\nU0 Main {\n    app_init;\n    net_socket;\n    ring_check;\n    mem_alloc;\n}"}, {"page": 45, "chapter": "CH.8: Packaging", "title": "hypc-pkg Cross-OS Packager", "desc": "Builds .hcp, .img, .iso, .hlrt, .exe, .hmrt, .deb, .aur, .sh, .bat, and .zip packages.", "example": "hypc-pkg -c app.hc -o app.exe --exe\nhypc-pkg -c app.hc -o app.deb --deb"}, {"page": 46, "chapter": "CH.1: Architecture", "title": "U0 Main & Statement Syntax", "desc": "Every HyperC program enters at U0 Main { ... } with semicolon-terminated statements and // comments.", "example": "#easyHYC\nU0 Main {\n    cls;\n    \"Hello, HyperC v26!\";\n    halt;\n}"}, {"page": 47, "chapter": "CH.1: Architecture", "title": "#bootloader & .hcp Format", "desc": "Compiles directly into a 512-byte bootable x86 sector loaded at 0x0000:0x7C00 with 0xAA55 signature.", "example": "#bootloader\nU0 Main {\n    cls;\n    \"Booted from BIOS!\";\n    halt;\n}"}, {"page": 48, "chapter": "CH.1: Architecture", "title": "x86 Real-Mode Memory Map", "desc": "0x7C00 Bootloader | 0x8000 Kernel | 0xA000 VGA 320x200 | 0xB800 Text 80x25.", "example": "#sourceHYC\nU0 Main {\n    asm {\n        BITS 16\n        org 0x7C00\n        mov ax, 0xB800\n        mov es, ax\n        mov word [es:0], 0x1F48\n        cli\n        hlt\n    }\n}"}, {"page": 49, "chapter": "CH.2: #easyHYC", "title": "cls; & \"text\"; (BIOS Video)", "desc": "cls; clears 80x25 screen (INT 10h AX=0x0003). \"text\"; prints string via INT 10h AH=0x0E.", "example": "#bootloader\nU0 Main {\n    cls;\n    \"Line 1\";\n    \"Line 2\";\n    halt;\n}"}, {"page": 50, "chapter": "CH.2: #easyHYC", "title": "memtest; sysinfo; cpuinfo; rtc;", "desc": "Hardware probes for physical RAM, x86 real-mode status, CPU readiness, and CMOS clock.", "example": "#bootloader\nU0 Main {\n    cls;\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}"}, {"page": 51, "chapter": "CH.2: #easyHYC", "title": "tone(freq, ms); & beep;", "desc": "Programs PIT Channel 2 (0x43/0x42) and PC speaker gate (0x61) for bare-metal audio.", "example": "#bootloader\n#easyHYC\nU0 Main {\n    tone(30, 300);\n    tone(20, 400);\n    beep;\n    halt;\n}"}, {"page": 52, "chapter": "CH.3: VGA Graphics", "title": "vga; & pixel(x, y, color);", "desc": "vga; enters 320x200 256-color Mode 13h. pixel(x,y,c); writes to 0xA000:Y*320+X.", "example": "#bootloader\nU0 Main {\n    vga;\n    pixel(160, 100, 14);\n    halt;\n}"}, {"page": 53, "chapter": "CH.3: VGA Graphics", "title": "box(x, y, w, h, color); & templecross;", "desc": "Draws filled VGA rectangles or full-screen royal-blue backdrop with golden Temple Cross.", "example": "#bootloader\nU0 Main {\n    templecross;\n    box(24, 24, 56, 36, 11);\n    halt;\n}"}, {"page": 54, "chapter": "CH.4: #NightlyHYC", "title": "#add / #into / #header (.hch)", "desc": "Expands modular .hch headers from ~/HyperC/include/ before compilation.", "example": "#NightlyHYC\n#easyHYC\n#add \"every.hch\"\nU0 Main {\n    \"All .hch modules active!\";\n    halt;\n}"}, {"page": 55, "chapter": "CH.4: #NightlyHYC", "title": "#bootloader/kernel Single-File OS", "desc": "Splits 1 .hc file into Stage 1 (0x7C00) and Stage 2 (0x8000) with automatic INT 13h loading.", "example": "#NightlyHYC\n#easyHYC\n#bootloader/kernel\n#bootloader U0 Boot { cls; \"Stage 1\"; memtest; }\n#kernel U0 Kernel { \"Stage 2\"; sysinfo; rtc; halt; }"}, {"page": 56, "chapter": "CH.5: #sourceHYC", "title": "Raw Assembly & #AFP Custom CPUs", "desc": "Compile 16/32/64-bit NASM assembly inside asm { ... } or target #AFP #[ArchName].", "example": "#sourceHYC\nU0 Main {\n    asm { BITS 16; org 0x7C00; mov ax, 0x0013; int 0x10; cli; hlt }\n}"}, {"page": 57, "chapter": "CH.6: #softwareHYC", "title": "Native X11/Wayland GUI & 3D Cube", "desc": "Opens native 640x480 X11 window with custom title and 3D wireframe cube (Zero Python/C).", "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC v26 Native X11 Window!\");\n    cube;\n}"}, {"page": 58, "chapter": "CH.6: #softwareHYC", "title": "60 FPS Arcade Games (pong.hc)", "desc": "Uses while(1), key_up, key_down, key_quit, clear;, rect(x,y,w,h);, and sleep(16);.", "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC Pong\");\n    I64 p1_y = 160;\n    while (1) {\n        if (key_up) p1_y -= 7;\n        if (key_down) p1_y += 7;\n        clear;\n        rect(20, p1_y, 14, 80);\n        sleep(16);\n    }\n}"}, {"page": 59, "chapter": "CH.7: #softwareHYC", "title": "50 App, Enterprise, Ring & Memory Keywords", "desc": "game_init; ui_box; net_socket; http_serve; ring_check; ring0_gate; mem_alloc; zero_wipe; ffi_call;", "example": "#softwareHYC\nU0 Main {\n    app_init;\n    net_socket;\n    ring_check;\n    mem_alloc;\n}"}, {"page": 60, "chapter": "CH.8: Packaging", "title": "hypc-pkg Cross-OS Packager", "desc": "Builds .hcp, .img, .iso, .hlrt, .exe, .hmrt, .deb, .aur, .sh, .bat, and .zip packages.", "example": "hypc-pkg -c app.hc -o app.exe --exe\nhypc-pkg -c app.hc -o app.deb --deb"}, {"page": 61, "chapter": "CH.1: Architecture", "title": "U0 Main & Statement Syntax", "desc": "Every HyperC program enters at U0 Main { ... } with semicolon-terminated statements and // comments.", "example": "#easyHYC\nU0 Main {\n    cls;\n    \"Hello, HyperC v26!\";\n    halt;\n}"}, {"page": 62, "chapter": "CH.1: Architecture", "title": "#bootloader & .hcp Format", "desc": "Compiles directly into a 512-byte bootable x86 sector loaded at 0x0000:0x7C00 with 0xAA55 signature.", "example": "#bootloader\nU0 Main {\n    cls;\n    \"Booted from BIOS!\";\n    halt;\n}"}, {"page": 63, "chapter": "CH.1: Architecture", "title": "x86 Real-Mode Memory Map", "desc": "0x7C00 Bootloader | 0x8000 Kernel | 0xA000 VGA 320x200 | 0xB800 Text 80x25.", "example": "#sourceHYC\nU0 Main {\n    asm {\n        BITS 16\n        org 0x7C00\n        mov ax, 0xB800\n        mov es, ax\n        mov word [es:0], 0x1F48\n        cli\n        hlt\n    }\n}"}, {"page": 64, "chapter": "CH.2: #easyHYC", "title": "cls; & \"text\"; (BIOS Video)", "desc": "cls; clears 80x25 screen (INT 10h AX=0x0003). \"text\"; prints string via INT 10h AH=0x0E.", "example": "#bootloader\nU0 Main {\n    cls;\n    \"Line 1\";\n    \"Line 2\";\n    halt;\n}"}, {"page": 65, "chapter": "CH.2: #easyHYC", "title": "memtest; sysinfo; cpuinfo; rtc;", "desc": "Hardware probes for physical RAM, x86 real-mode status, CPU readiness, and CMOS clock.", "example": "#bootloader\nU0 Main {\n    cls;\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}"}, {"page": 66, "chapter": "CH.2: #easyHYC", "title": "tone(freq, ms); & beep;", "desc": "Programs PIT Channel 2 (0x43/0x42) and PC speaker gate (0x61) for bare-metal audio.", "example": "#bootloader\n#easyHYC\nU0 Main {\n    tone(30, 300);\n    tone(20, 400);\n    beep;\n    halt;\n}"}, {"page": 67, "chapter": "CH.3: VGA Graphics", "title": "vga; & pixel(x, y, color);", "desc": "vga; enters 320x200 256-color Mode 13h. pixel(x,y,c); writes to 0xA000:Y*320+X.", "example": "#bootloader\nU0 Main {\n    vga;\n    pixel(160, 100, 14);\n    halt;\n}"}, {"page": 68, "chapter": "CH.3: VGA Graphics", "title": "box(x, y, w, h, color); & templecross;", "desc": "Draws filled VGA rectangles or full-screen royal-blue backdrop with golden Temple Cross.", "example": "#bootloader\nU0 Main {\n    templecross;\n    box(24, 24, 56, 36, 11);\n    halt;\n}"}, {"page": 69, "chapter": "CH.4: #NightlyHYC", "title": "#add / #into / #header (.hch)", "desc": "Expands modular .hch headers from ~/HyperC/include/ before compilation.", "example": "#NightlyHYC\n#easyHYC\n#add \"every.hch\"\nU0 Main {\n    \"All .hch modules active!\";\n    halt;\n}"}, {"page": 70, "chapter": "CH.4: #NightlyHYC", "title": "#bootloader/kernel Single-File OS", "desc": "Splits 1 .hc file into Stage 1 (0x7C00) and Stage 2 (0x8000) with automatic INT 13h loading.", "example": "#NightlyHYC\n#easyHYC\n#bootloader/kernel\n#bootloader U0 Boot { cls; \"Stage 1\"; memtest; }\n#kernel U0 Kernel { \"Stage 2\"; sysinfo; rtc; halt; }"}, {"page": 71, "chapter": "CH.5: #sourceHYC", "title": "Raw Assembly & #AFP Custom CPUs", "desc": "Compile 16/32/64-bit NASM assembly inside asm { ... } or target #AFP #[ArchName].", "example": "#sourceHYC\nU0 Main {\n    asm { BITS 16; org 0x7C00; mov ax, 0x0013; int 0x10; cli; hlt }\n}"}, {"page": 72, "chapter": "CH.6: #softwareHYC", "title": "Native X11/Wayland GUI & 3D Cube", "desc": "Opens native 640x480 X11 window with custom title and 3D wireframe cube (Zero Python/C).", "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC v26 Native X11 Window!\");\n    cube;\n}"}, {"page": 73, "chapter": "CH.6: #softwareHYC", "title": "60 FPS Arcade Games (pong.hc)", "desc": "Uses while(1), key_up, key_down, key_quit, clear;, rect(x,y,w,h);, and sleep(16);.", "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC Pong\");\n    I64 p1_y = 160;\n    while (1) {\n        if (key_up) p1_y -= 7;\n        if (key_down) p1_y += 7;\n        clear;\n        rect(20, p1_y, 14, 80);\n        sleep(16);\n    }\n}"}, {"page": 74, "chapter": "CH.7: #softwareHYC", "title": "50 App, Enterprise, Ring & Memory Keywords", "desc": "game_init; ui_box; net_socket; http_serve; ring_check; ring0_gate; mem_alloc; zero_wipe; ffi_call;", "example": "#softwareHYC\nU0 Main {\n    app_init;\n    net_socket;\n    ring_check;\n    mem_alloc;\n}"}, {"page": 75, "chapter": "CH.8: Packaging", "title": "hypc-pkg Cross-OS Packager", "desc": "Builds .hcp, .img, .iso, .hlrt, .exe, .hmrt, .deb, .aur, .sh, .bat, and .zip packages.", "example": "hypc-pkg -c app.hc -o app.exe --exe\nhypc-pkg -c app.hc -o app.deb --deb"}, {"page": 76, "chapter": "CH.1: Architecture", "title": "U0 Main & Statement Syntax", "desc": "Every HyperC program enters at U0 Main { ... } with semicolon-terminated statements and // comments.", "example": "#easyHYC\nU0 Main {\n    cls;\n    \"Hello, HyperC v26!\";\n    halt;\n}"}, {"page": 77, "chapter": "CH.1: Architecture", "title": "#bootloader & .hcp Format", "desc": "Compiles directly into a 512-byte bootable x86 sector loaded at 0x0000:0x7C00 with 0xAA55 signature.", "example": "#bootloader\nU0 Main {\n    cls;\n    \"Booted from BIOS!\";\n    halt;\n}"}, {"page": 78, "chapter": "CH.1: Architecture", "title": "x86 Real-Mode Memory Map", "desc": "0x7C00 Bootloader | 0x8000 Kernel | 0xA000 VGA 320x200 | 0xB800 Text 80x25.", "example": "#sourceHYC\nU0 Main {\n    asm {\n        BITS 16\n        org 0x7C00\n        mov ax, 0xB800\n        mov es, ax\n        mov word [es:0], 0x1F48\n        cli\n        hlt\n    }\n}"}, {"page": 79, "chapter": "CH.2: #easyHYC", "title": "cls; & \"text\"; (BIOS Video)", "desc": "cls; clears 80x25 screen (INT 10h AX=0x0003). \"text\"; prints string via INT 10h AH=0x0E.", "example": "#bootloader\nU0 Main {\n    cls;\n    \"Line 1\";\n    \"Line 2\";\n    halt;\n}"}, {"page": 80, "chapter": "CH.2: #easyHYC", "title": "memtest; sysinfo; cpuinfo; rtc;", "desc": "Hardware probes for physical RAM, x86 real-mode status, CPU readiness, and CMOS clock.", "example": "#bootloader\nU0 Main {\n    cls;\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}"}, {"page": 81, "chapter": "CH.2: #easyHYC", "title": "tone(freq, ms); & beep;", "desc": "Programs PIT Channel 2 (0x43/0x42) and PC speaker gate (0x61) for bare-metal audio.", "example": "#bootloader\n#easyHYC\nU0 Main {\n    tone(30, 300);\n    tone(20, 400);\n    beep;\n    halt;\n}"}, {"page": 82, "chapter": "CH.3: VGA Graphics", "title": "vga; & pixel(x, y, color);", "desc": "vga; enters 320x200 256-color Mode 13h. pixel(x,y,c); writes to 0xA000:Y*320+X.", "example": "#bootloader\nU0 Main {\n    vga;\n    pixel(160, 100, 14);\n    halt;\n}"}, {"page": 83, "chapter": "CH.3: VGA Graphics", "title": "box(x, y, w, h, color); & templecross;", "desc": "Draws filled VGA rectangles or full-screen royal-blue backdrop with golden Temple Cross.", "example": "#bootloader\nU0 Main {\n    templecross;\n    box(24, 24, 56, 36, 11);\n    halt;\n}"}, {"page": 84, "chapter": "CH.4: #NightlyHYC", "title": "#add / #into / #header (.hch)", "desc": "Expands modular .hch headers from ~/HyperC/include/ before compilation.", "example": "#NightlyHYC\n#easyHYC\n#add \"every.hch\"\nU0 Main {\n    \"All .hch modules active!\";\n    halt;\n}"}, {"page": 85, "chapter": "CH.4: #NightlyHYC", "title": "#bootloader/kernel Single-File OS", "desc": "Splits 1 .hc file into Stage 1 (0x7C00) and Stage 2 (0x8000) with automatic INT 13h loading.", "example": "#NightlyHYC\n#easyHYC\n#bootloader/kernel\n#bootloader U0 Boot { cls; \"Stage 1\"; memtest; }\n#kernel U0 Kernel { \"Stage 2\"; sysinfo; rtc; halt; }"}, {"page": 86, "chapter": "CH.5: #sourceHYC", "title": "Raw Assembly & #AFP Custom CPUs", "desc": "Compile 16/32/64-bit NASM assembly inside asm { ... } or target #AFP #[ArchName].", "example": "#sourceHYC\nU0 Main {\n    asm { BITS 16; org 0x7C00; mov ax, 0x0013; int 0x10; cli; hlt }\n}"}, {"page": 87, "chapter": "CH.6: #softwareHYC", "title": "Native X11/Wayland GUI & 3D Cube", "desc": "Opens native 640x480 X11 window with custom title and 3D wireframe cube (Zero Python/C).", "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC v26 Native X11 Window!\");\n    cube;\n}"}, {"page": 88, "chapter": "CH.6: #softwareHYC", "title": "60 FPS Arcade Games (pong.hc)", "desc": "Uses while(1), key_up, key_down, key_quit, clear;, rect(x,y,w,h);, and sleep(16);.", "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC Pong\");\n    I64 p1_y = 160;\n    while (1) {\n        if (key_up) p1_y -= 7;\n        if (key_down) p1_y += 7;\n        clear;\n        rect(20, p1_y, 14, 80);\n        sleep(16);\n    }\n}"}, {"page": 89, "chapter": "CH.7: #softwareHYC", "title": "50 App, Enterprise, Ring & Memory Keywords", "desc": "game_init; ui_box; net_socket; http_serve; ring_check; ring0_gate; mem_alloc; zero_wipe; ffi_call;", "example": "#softwareHYC\nU0 Main {\n    app_init;\n    net_socket;\n    ring_check;\n    mem_alloc;\n}"}, {"page": 90, "chapter": "CH.8: Packaging", "title": "hypc-pkg Cross-OS Packager", "desc": "Builds .hcp, .img, .iso, .hlrt, .exe, .hmrt, .deb, .aur, .sh, .bat, and .zip packages.", "example": "hypc-pkg -c app.hc -o app.exe --exe\nhypc-pkg -c app.hc -o app.deb --deb"}, {"page": 91, "chapter": "CH.1: Architecture", "title": "U0 Main & Statement Syntax", "desc": "Every HyperC program enters at U0 Main { ... } with semicolon-terminated statements and // comments.", "example": "#easyHYC\nU0 Main {\n    cls;\n    \"Hello, HyperC v26!\";\n    halt;\n}"}, {"page": 92, "chapter": "CH.1: Architecture", "title": "#bootloader & .hcp Format", "desc": "Compiles directly into a 512-byte bootable x86 sector loaded at 0x0000:0x7C00 with 0xAA55 signature.", "example": "#bootloader\nU0 Main {\n    cls;\n    \"Booted from BIOS!\";\n    halt;\n}"}, {"page": 93, "chapter": "CH.1: Architecture", "title": "x86 Real-Mode Memory Map", "desc": "0x7C00 Bootloader | 0x8000 Kernel | 0xA000 VGA 320x200 | 0xB800 Text 80x25.", "example": "#sourceHYC\nU0 Main {\n    asm {\n        BITS 16\n        org 0x7C00\n        mov ax, 0xB800\n        mov es, ax\n        mov word [es:0], 0x1F48\n        cli\n        hlt\n    }\n}"}, {"page": 94, "chapter": "CH.2: #easyHYC", "title": "cls; & \"text\"; (BIOS Video)", "desc": "cls; clears 80x25 screen (INT 10h AX=0x0003). \"text\"; prints string via INT 10h AH=0x0E.", "example": "#bootloader\nU0 Main {\n    cls;\n    \"Line 1\";\n    \"Line 2\";\n    halt;\n}"}, {"page": 95, "chapter": "CH.2: #easyHYC", "title": "memtest; sysinfo; cpuinfo; rtc;", "desc": "Hardware probes for physical RAM, x86 real-mode status, CPU readiness, and CMOS clock.", "example": "#bootloader\nU0 Main {\n    cls;\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}"}, {"page": 96, "chapter": "CH.2: #easyHYC", "title": "tone(freq, ms); & beep;", "desc": "Programs PIT Channel 2 (0x43/0x42) and PC speaker gate (0x61) for bare-metal audio.", "example": "#bootloader\n#easyHYC\nU0 Main {\n    tone(30, 300);\n    tone(20, 400);\n    beep;\n    halt;\n}"}, {"page": 97, "chapter": "CH.3: VGA Graphics", "title": "vga; & pixel(x, y, color);", "desc": "vga; enters 320x200 256-color Mode 13h. pixel(x,y,c); writes to 0xA000:Y*320+X.", "example": "#bootloader\nU0 Main {\n    vga;\n    pixel(160, 100, 14);\n    halt;\n}"}, {"page": 98, "chapter": "CH.3: VGA Graphics", "title": "box(x, y, w, h, color); & templecross;", "desc": "Draws filled VGA rectangles or full-screen royal-blue backdrop with golden Temple Cross.", "example": "#bootloader\nU0 Main {\n    templecross;\n    box(24, 24, 56, 36, 11);\n    halt;\n}"}, {"page": 99, "chapter": "CH.4: #NightlyHYC", "title": "#add / #into / #header (.hch)", "desc": "Expands modular .hch headers from ~/HyperC/include/ before compilation.", "example": "#NightlyHYC\n#easyHYC\n#add \"every.hch\"\nU0 Main {\n    \"All .hch modules active!\";\n    halt;\n}"}, {"page": 100, "chapter": "CH.4: #NightlyHYC", "title": "#bootloader/kernel Single-File OS", "desc": "Splits 1 .hc file into Stage 1 (0x7C00) and Stage 2 (0x8000) with automatic INT 13h loading.", "example": "#NightlyHYC\n#easyHYC\n#bootloader/kernel\n#bootloader U0 Boot { cls; \"Stage 1\"; memtest; }\n#kernel U0 Kernel { \"Stage 2\"; sysinfo; rtc; halt; }"}]
+[
+  {
+    "page": 1,
+    "chapter": "CH.1: Architecture",
+    "title": "U0 Main & Statement Syntax",
+    "desc": "Every HyperC program enters at U0 Main { ... } with semicolon-terminated statements and // comments.",
+    "example": "#easyHYC\nU0 Main {\n    cls;\n    \"Hello, HyperC v26!\";\n    halt;\n}"
+  },
+  {
+    "page": 2,
+    "chapter": "CH.1: Architecture",
+    "title": "#bootloader & .hcp Format",
+    "desc": "Compiles directly into a 512-byte bootable x86 sector loaded at 0x0000:0x7C00 with 0xAA55 signature.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    \"Booted from BIOS!\";\n    halt;\n}"
+  },
+  {
+    "page": 3,
+    "chapter": "CH.1: Architecture",
+    "title": "x86 Real-Mode Memory Map",
+    "desc": "0x7C00 Bootloader | 0x8000 Kernel | 0xA000 VGA 320x200 | 0xB800 Text 80x25.",
+    "example": "#sourceHYC\nU0 Main {\n    asm {\n        BITS 16\n        org 0x7C00\n        mov ax, 0xB800\n        mov es, ax\n        mov word [es:0], 0x1F48\n        cli\n        hlt\n    }\n}"
+  },
+  {
+    "page": 4,
+    "chapter": "CH.2: #easyHYC",
+    "title": "cls; & \"text\"; (BIOS Video)",
+    "desc": "cls; clears 80x25 screen (INT 10h AX=0x0003). \"text\"; prints string via INT 10h AH=0x0E.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    \"Line 1\";\n    \"Line 2\";\n    halt;\n}"
+  },
+  {
+    "page": 5,
+    "chapter": "CH.2: #easyHYC",
+    "title": "memtest; sysinfo; cpuinfo; rtc;",
+    "desc": "Hardware probes for physical RAM, x86 real-mode status, CPU readiness, and CMOS clock.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}"
+  },
+  {
+    "page": 6,
+    "chapter": "CH.2: #easyHYC",
+    "title": "tone(freq, ms); & beep;",
+    "desc": "Programs PIT Channel 2 (0x43/0x42) and PC speaker gate (0x61) for bare-metal audio.",
+    "example": "#bootloader\n#easyHYC\nU0 Main {\n    tone(30, 300);\n    tone(20, 400);\n    beep;\n    halt;\n}"
+  },
+  {
+    "page": 7,
+    "chapter": "CH.3: VGA Graphics",
+    "title": "vga; & pixel(x, y, color);",
+    "desc": "vga; enters 320x200 256-color Mode 13h. pixel(x,y,c); writes to 0xA000:Y*320+X.",
+    "example": "#bootloader\nU0 Main {\n    vga;\n    pixel(160, 100, 14);\n    halt;\n}"
+  },
+  {
+    "page": 8,
+    "chapter": "CH.3: VGA Graphics",
+    "title": "box(x, y, w, h, color); & templecross;",
+    "desc": "Draws filled VGA rectangles or full-screen royal-blue backdrop with golden Temple Cross.",
+    "example": "#bootloader\nU0 Main {\n    templecross;\n    box(24, 24, 56, 36, 11);\n    halt;\n}"
+  },
+  {
+    "page": 9,
+    "chapter": "CH.4: #NightlyHYC",
+    "title": "#add / #into / #header (.hch)",
+    "desc": "Expands modular .hch headers from ~/HyperC/include/ before compilation.",
+    "example": "#NightlyHYC\n#easyHYC\n#add \"every.hch\"\nU0 Main {\n    \"All .hch modules active!\";\n    halt;\n}"
+  },
+  {
+    "page": 10,
+    "chapter": "CH.4: #NightlyHYC",
+    "title": "#bootloader/kernel Single-File OS",
+    "desc": "Splits 1 .hc file into Stage 1 (0x7C00) and Stage 2 (0x8000) with automatic INT 13h loading.",
+    "example": "#NightlyHYC\n#easyHYC\n#bootloader/kernel\n#bootloader U0 Boot { cls; \"Stage 1\"; memtest; }\n#kernel U0 Kernel { \"Stage 2\"; sysinfo; rtc; halt; }"
+  },
+  {
+    "page": 11,
+    "chapter": "CH.5: #sourceHYC",
+    "title": "Raw Assembly & #AFP Custom CPUs",
+    "desc": "Compile 16/32/64-bit NASM assembly inside asm { ... } or target #AFP #[ArchName].",
+    "example": "#sourceHYC\nU0 Main {\n    asm { BITS 16; org 0x7C00; mov ax, 0x0013; int 0x10; cli; hlt }\n}"
+  },
+  {
+    "page": 12,
+    "chapter": "CH.6: #softwareHYC",
+    "title": "Native X11/Wayland GUI & 3D Cube",
+    "desc": "Opens native 640x480 X11 window with custom title and 3D wireframe cube (Zero Python/C).",
+    "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC v26 Native X11 Window!\");\n    cube;\n}"
+  },
+  {
+    "page": 13,
+    "chapter": "CH.6: #softwareHYC",
+    "title": "60 FPS Arcade Games (pong.hc)",
+    "desc": "Uses while(1), key_up, key_down, key_quit, clear;, rect(x,y,w,h);, and sleep(16);.",
+    "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC Pong\");\n    I64 p1_y = 160;\n    while (1) {\n        if (key_up) p1_y -= 7;\n        if (key_down) p1_y += 7;\n        clear;\n        rect(20, p1_y, 14, 80);\n        sleep(16);\n    }\n}"
+  },
+  {
+    "page": 14,
+    "chapter": "CH.7: #softwareHYC",
+    "title": "50 App, Enterprise, Ring & Memory Keywords",
+    "desc": "game_init; ui_box; net_socket; http_serve; ring_check; ring0_gate; mem_alloc; zero_wipe; ffi_call;",
+    "example": "#softwareHYC\nU0 Main {\n    app_init;\n    net_socket;\n    ring_check;\n    mem_alloc;\n}"
+  },
+  {
+    "page": 15,
+    "chapter": "CH.8: Packaging",
+    "title": "hypc-pkg Cross-OS Packager",
+    "desc": "Builds .hcp, .img, .iso, .hlrt, .exe, .hmrt, .deb, .aur, .sh, .bat, and .zip packages.",
+    "example": "hypc-pkg -c app.hc -o app.exe --exe\nhypc-pkg -c app.hc -o app.deb --deb"
+  },
+  {
+    "page": 16,
+    "chapter": "CH.1: Architecture",
+    "title": "U0 Main & Statement Syntax",
+    "desc": "Every HyperC program enters at U0 Main { ... } with semicolon-terminated statements and // comments.",
+    "example": "#easyHYC\nU0 Main {\n    cls;\n    \"Hello, HyperC v26!\";\n    halt;\n}"
+  },
+  {
+    "page": 17,
+    "chapter": "CH.1: Architecture",
+    "title": "#bootloader & .hcp Format",
+    "desc": "Compiles directly into a 512-byte bootable x86 sector loaded at 0x0000:0x7C00 with 0xAA55 signature.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    \"Booted from BIOS!\";\n    halt;\n}"
+  },
+  {
+    "page": 18,
+    "chapter": "CH.1: Architecture",
+    "title": "x86 Real-Mode Memory Map",
+    "desc": "0x7C00 Bootloader | 0x8000 Kernel | 0xA000 VGA 320x200 | 0xB800 Text 80x25.",
+    "example": "#sourceHYC\nU0 Main {\n    asm {\n        BITS 16\n        org 0x7C00\n        mov ax, 0xB800\n        mov es, ax\n        mov word [es:0], 0x1F48\n        cli\n        hlt\n    }\n}"
+  },
+  {
+    "page": 19,
+    "chapter": "CH.2: #easyHYC",
+    "title": "cls; & \"text\"; (BIOS Video)",
+    "desc": "cls; clears 80x25 screen (INT 10h AX=0x0003). \"text\"; prints string via INT 10h AH=0x0E.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    \"Line 1\";\n    \"Line 2\";\n    halt;\n}"
+  },
+  {
+    "page": 20,
+    "chapter": "CH.2: #easyHYC",
+    "title": "memtest; sysinfo; cpuinfo; rtc;",
+    "desc": "Hardware probes for physical RAM, x86 real-mode status, CPU readiness, and CMOS clock.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}"
+  },
+  {
+    "page": 21,
+    "chapter": "CH.2: #easyHYC",
+    "title": "tone(freq, ms); & beep;",
+    "desc": "Programs PIT Channel 2 (0x43/0x42) and PC speaker gate (0x61) for bare-metal audio.",
+    "example": "#bootloader\n#easyHYC\nU0 Main {\n    tone(30, 300);\n    tone(20, 400);\n    beep;\n    halt;\n}"
+  },
+  {
+    "page": 22,
+    "chapter": "CH.3: VGA Graphics",
+    "title": "vga; & pixel(x, y, color);",
+    "desc": "vga; enters 320x200 256-color Mode 13h. pixel(x,y,c); writes to 0xA000:Y*320+X.",
+    "example": "#bootloader\nU0 Main {\n    vga;\n    pixel(160, 100, 14);\n    halt;\n}"
+  },
+  {
+    "page": 23,
+    "chapter": "CH.3: VGA Graphics",
+    "title": "box(x, y, w, h, color); & templecross;",
+    "desc": "Draws filled VGA rectangles or full-screen royal-blue backdrop with golden Temple Cross.",
+    "example": "#bootloader\nU0 Main {\n    templecross;\n    box(24, 24, 56, 36, 11);\n    halt;\n}"
+  },
+  {
+    "page": 24,
+    "chapter": "CH.4: #NightlyHYC",
+    "title": "#add / #into / #header (.hch)",
+    "desc": "Expands modular .hch headers from ~/HyperC/include/ before compilation.",
+    "example": "#NightlyHYC\n#easyHYC\n#add \"every.hch\"\nU0 Main {\n    \"All .hch modules active!\";\n    halt;\n}"
+  },
+  {
+    "page": 25,
+    "chapter": "CH.4: #NightlyHYC",
+    "title": "#bootloader/kernel Single-File OS",
+    "desc": "Splits 1 .hc file into Stage 1 (0x7C00) and Stage 2 (0x8000) with automatic INT 13h loading.",
+    "example": "#NightlyHYC\n#easyHYC\n#bootloader/kernel\n#bootloader U0 Boot { cls; \"Stage 1\"; memtest; }\n#kernel U0 Kernel { \"Stage 2\"; sysinfo; rtc; halt; }"
+  },
+  {
+    "page": 26,
+    "chapter": "CH.5: #sourceHYC",
+    "title": "Raw Assembly & #AFP Custom CPUs",
+    "desc": "Compile 16/32/64-bit NASM assembly inside asm { ... } or target #AFP #[ArchName].",
+    "example": "#sourceHYC\nU0 Main {\n    asm { BITS 16; org 0x7C00; mov ax, 0x0013; int 0x10; cli; hlt }\n}"
+  },
+  {
+    "page": 27,
+    "chapter": "CH.6: #softwareHYC",
+    "title": "Native X11/Wayland GUI & 3D Cube",
+    "desc": "Opens native 640x480 X11 window with custom title and 3D wireframe cube (Zero Python/C).",
+    "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC v26 Native X11 Window!\");\n    cube;\n}"
+  },
+  {
+    "page": 28,
+    "chapter": "CH.6: #softwareHYC",
+    "title": "60 FPS Arcade Games (pong.hc)",
+    "desc": "Uses while(1), key_up, key_down, key_quit, clear;, rect(x,y,w,h);, and sleep(16);.",
+    "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC Pong\");\n    I64 p1_y = 160;\n    while (1) {\n        if (key_up) p1_y -= 7;\n        if (key_down) p1_y += 7;\n        clear;\n        rect(20, p1_y, 14, 80);\n        sleep(16);\n    }\n}"
+  },
+  {
+    "page": 29,
+    "chapter": "CH.7: #softwareHYC",
+    "title": "50 App, Enterprise, Ring & Memory Keywords",
+    "desc": "game_init; ui_box; net_socket; http_serve; ring_check; ring0_gate; mem_alloc; zero_wipe; ffi_call;",
+    "example": "#softwareHYC\nU0 Main {\n    app_init;\n    net_socket;\n    ring_check;\n    mem_alloc;\n}"
+  },
+  {
+    "page": 30,
+    "chapter": "CH.8: Packaging",
+    "title": "hypc-pkg Cross-OS Packager",
+    "desc": "Builds .hcp, .img, .iso, .hlrt, .exe, .hmrt, .deb, .aur, .sh, .bat, and .zip packages.",
+    "example": "hypc-pkg -c app.hc -o app.exe --exe\nhypc-pkg -c app.hc -o app.deb --deb"
+  },
+  {
+    "page": 31,
+    "chapter": "CH.1: Architecture",
+    "title": "U0 Main & Statement Syntax",
+    "desc": "Every HyperC program enters at U0 Main { ... } with semicolon-terminated statements and // comments.",
+    "example": "#easyHYC\nU0 Main {\n    cls;\n    \"Hello, HyperC v26!\";\n    halt;\n}"
+  },
+  {
+    "page": 32,
+    "chapter": "CH.1: Architecture",
+    "title": "#bootloader & .hcp Format",
+    "desc": "Compiles directly into a 512-byte bootable x86 sector loaded at 0x0000:0x7C00 with 0xAA55 signature.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    \"Booted from BIOS!\";\n    halt;\n}"
+  },
+  {
+    "page": 33,
+    "chapter": "CH.1: Architecture",
+    "title": "x86 Real-Mode Memory Map",
+    "desc": "0x7C00 Bootloader | 0x8000 Kernel | 0xA000 VGA 320x200 | 0xB800 Text 80x25.",
+    "example": "#sourceHYC\nU0 Main {\n    asm {\n        BITS 16\n        org 0x7C00\n        mov ax, 0xB800\n        mov es, ax\n        mov word [es:0], 0x1F48\n        cli\n        hlt\n    }\n}"
+  },
+  {
+    "page": 34,
+    "chapter": "CH.2: #easyHYC",
+    "title": "cls; & \"text\"; (BIOS Video)",
+    "desc": "cls; clears 80x25 screen (INT 10h AX=0x0003). \"text\"; prints string via INT 10h AH=0x0E.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    \"Line 1\";\n    \"Line 2\";\n    halt;\n}"
+  },
+  {
+    "page": 35,
+    "chapter": "CH.2: #easyHYC",
+    "title": "memtest; sysinfo; cpuinfo; rtc;",
+    "desc": "Hardware probes for physical RAM, x86 real-mode status, CPU readiness, and CMOS clock.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}"
+  },
+  {
+    "page": 36,
+    "chapter": "CH.2: #easyHYC",
+    "title": "tone(freq, ms); & beep;",
+    "desc": "Programs PIT Channel 2 (0x43/0x42) and PC speaker gate (0x61) for bare-metal audio.",
+    "example": "#bootloader\n#easyHYC\nU0 Main {\n    tone(30, 300);\n    tone(20, 400);\n    beep;\n    halt;\n}"
+  },
+  {
+    "page": 37,
+    "chapter": "CH.3: VGA Graphics",
+    "title": "vga; & pixel(x, y, color);",
+    "desc": "vga; enters 320x200 256-color Mode 13h. pixel(x,y,c); writes to 0xA000:Y*320+X.",
+    "example": "#bootloader\nU0 Main {\n    vga;\n    pixel(160, 100, 14);\n    halt;\n}"
+  },
+  {
+    "page": 38,
+    "chapter": "CH.3: VGA Graphics",
+    "title": "box(x, y, w, h, color); & templecross;",
+    "desc": "Draws filled VGA rectangles or full-screen royal-blue backdrop with golden Temple Cross.",
+    "example": "#bootloader\nU0 Main {\n    templecross;\n    box(24, 24, 56, 36, 11);\n    halt;\n}"
+  },
+  {
+    "page": 39,
+    "chapter": "CH.4: #NightlyHYC",
+    "title": "#add / #into / #header (.hch)",
+    "desc": "Expands modular .hch headers from ~/HyperC/include/ before compilation.",
+    "example": "#NightlyHYC\n#easyHYC\n#add \"every.hch\"\nU0 Main {\n    \"All .hch modules active!\";\n    halt;\n}"
+  },
+  {
+    "page": 40,
+    "chapter": "CH.4: #NightlyHYC",
+    "title": "#bootloader/kernel Single-File OS",
+    "desc": "Splits 1 .hc file into Stage 1 (0x7C00) and Stage 2 (0x8000) with automatic INT 13h loading.",
+    "example": "#NightlyHYC\n#easyHYC\n#bootloader/kernel\n#bootloader U0 Boot { cls; \"Stage 1\"; memtest; }\n#kernel U0 Kernel { \"Stage 2\"; sysinfo; rtc; halt; }"
+  },
+  {
+    "page": 41,
+    "chapter": "CH.5: #sourceHYC",
+    "title": "Raw Assembly & #AFP Custom CPUs",
+    "desc": "Compile 16/32/64-bit NASM assembly inside asm { ... } or target #AFP #[ArchName].",
+    "example": "#sourceHYC\nU0 Main {\n    asm { BITS 16; org 0x7C00; mov ax, 0x0013; int 0x10; cli; hlt }\n}"
+  },
+  {
+    "page": 42,
+    "chapter": "CH.6: #softwareHYC",
+    "title": "Native X11/Wayland GUI & 3D Cube",
+    "desc": "Opens native 640x480 X11 window with custom title and 3D wireframe cube (Zero Python/C).",
+    "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC v26 Native X11 Window!\");\n    cube;\n}"
+  },
+  {
+    "page": 43,
+    "chapter": "CH.6: #softwareHYC",
+    "title": "60 FPS Arcade Games (pong.hc)",
+    "desc": "Uses while(1), key_up, key_down, key_quit, clear;, rect(x,y,w,h);, and sleep(16);.",
+    "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC Pong\");\n    I64 p1_y = 160;\n    while (1) {\n        if (key_up) p1_y -= 7;\n        if (key_down) p1_y += 7;\n        clear;\n        rect(20, p1_y, 14, 80);\n        sleep(16);\n    }\n}"
+  },
+  {
+    "page": 44,
+    "chapter": "CH.7: #softwareHYC",
+    "title": "50 App, Enterprise, Ring & Memory Keywords",
+    "desc": "game_init; ui_box; net_socket; http_serve; ring_check; ring0_gate; mem_alloc; zero_wipe; ffi_call;",
+    "example": "#softwareHYC\nU0 Main {\n    app_init;\n    net_socket;\n    ring_check;\n    mem_alloc;\n}"
+  },
+  {
+    "page": 45,
+    "chapter": "CH.8: Packaging",
+    "title": "hypc-pkg Cross-OS Packager",
+    "desc": "Builds .hcp, .img, .iso, .hlrt, .exe, .hmrt, .deb, .aur, .sh, .bat, and .zip packages.",
+    "example": "hypc-pkg -c app.hc -o app.exe --exe\nhypc-pkg -c app.hc -o app.deb --deb"
+  },
+  {
+    "page": 46,
+    "chapter": "CH.1: Architecture",
+    "title": "U0 Main & Statement Syntax",
+    "desc": "Every HyperC program enters at U0 Main { ... } with semicolon-terminated statements and // comments.",
+    "example": "#easyHYC\nU0 Main {\n    cls;\n    \"Hello, HyperC v26!\";\n    halt;\n}"
+  },
+  {
+    "page": 47,
+    "chapter": "CH.1: Architecture",
+    "title": "#bootloader & .hcp Format",
+    "desc": "Compiles directly into a 512-byte bootable x86 sector loaded at 0x0000:0x7C00 with 0xAA55 signature.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    \"Booted from BIOS!\";\n    halt;\n}"
+  },
+  {
+    "page": 48,
+    "chapter": "CH.1: Architecture",
+    "title": "x86 Real-Mode Memory Map",
+    "desc": "0x7C00 Bootloader | 0x8000 Kernel | 0xA000 VGA 320x200 | 0xB800 Text 80x25.",
+    "example": "#sourceHYC\nU0 Main {\n    asm {\n        BITS 16\n        org 0x7C00\n        mov ax, 0xB800\n        mov es, ax\n        mov word [es:0], 0x1F48\n        cli\n        hlt\n    }\n}"
+  },
+  {
+    "page": 49,
+    "chapter": "CH.2: #easyHYC",
+    "title": "cls; & \"text\"; (BIOS Video)",
+    "desc": "cls; clears 80x25 screen (INT 10h AX=0x0003). \"text\"; prints string via INT 10h AH=0x0E.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    \"Line 1\";\n    \"Line 2\";\n    halt;\n}"
+  },
+  {
+    "page": 50,
+    "chapter": "CH.2: #easyHYC",
+    "title": "memtest; sysinfo; cpuinfo; rtc;",
+    "desc": "Hardware probes for physical RAM, x86 real-mode status, CPU readiness, and CMOS clock.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}"
+  },
+  {
+    "page": 51,
+    "chapter": "CH.2: #easyHYC",
+    "title": "tone(freq, ms); & beep;",
+    "desc": "Programs PIT Channel 2 (0x43/0x42) and PC speaker gate (0x61) for bare-metal audio.",
+    "example": "#bootloader\n#easyHYC\nU0 Main {\n    tone(30, 300);\n    tone(20, 400);\n    beep;\n    halt;\n}"
+  },
+  {
+    "page": 52,
+    "chapter": "CH.3: VGA Graphics",
+    "title": "vga; & pixel(x, y, color);",
+    "desc": "vga; enters 320x200 256-color Mode 13h. pixel(x,y,c); writes to 0xA000:Y*320+X.",
+    "example": "#bootloader\nU0 Main {\n    vga;\n    pixel(160, 100, 14);\n    halt;\n}"
+  },
+  {
+    "page": 53,
+    "chapter": "CH.3: VGA Graphics",
+    "title": "box(x, y, w, h, color); & templecross;",
+    "desc": "Draws filled VGA rectangles or full-screen royal-blue backdrop with golden Temple Cross.",
+    "example": "#bootloader\nU0 Main {\n    templecross;\n    box(24, 24, 56, 36, 11);\n    halt;\n}"
+  },
+  {
+    "page": 54,
+    "chapter": "CH.4: #NightlyHYC",
+    "title": "#add / #into / #header (.hch)",
+    "desc": "Expands modular .hch headers from ~/HyperC/include/ before compilation.",
+    "example": "#NightlyHYC\n#easyHYC\n#add \"every.hch\"\nU0 Main {\n    \"All .hch modules active!\";\n    halt;\n}"
+  },
+  {
+    "page": 55,
+    "chapter": "CH.4: #NightlyHYC",
+    "title": "#bootloader/kernel Single-File OS",
+    "desc": "Splits 1 .hc file into Stage 1 (0x7C00) and Stage 2 (0x8000) with automatic INT 13h loading.",
+    "example": "#NightlyHYC\n#easyHYC\n#bootloader/kernel\n#bootloader U0 Boot { cls; \"Stage 1\"; memtest; }\n#kernel U0 Kernel { \"Stage 2\"; sysinfo; rtc; halt; }"
+  },
+  {
+    "page": 56,
+    "chapter": "CH.5: #sourceHYC",
+    "title": "Raw Assembly & #AFP Custom CPUs",
+    "desc": "Compile 16/32/64-bit NASM assembly inside asm { ... } or target #AFP #[ArchName].",
+    "example": "#sourceHYC\nU0 Main {\n    asm { BITS 16; org 0x7C00; mov ax, 0x0013; int 0x10; cli; hlt }\n}"
+  },
+  {
+    "page": 57,
+    "chapter": "CH.6: #softwareHYC",
+    "title": "Native X11/Wayland GUI & 3D Cube",
+    "desc": "Opens native 640x480 X11 window with custom title and 3D wireframe cube (Zero Python/C).",
+    "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC v26 Native X11 Window!\");\n    cube;\n}"
+  },
+  {
+    "page": 58,
+    "chapter": "CH.6: #softwareHYC",
+    "title": "60 FPS Arcade Games (pong.hc)",
+    "desc": "Uses while(1), key_up, key_down, key_quit, clear;, rect(x,y,w,h);, and sleep(16);.",
+    "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC Pong\");\n    I64 p1_y = 160;\n    while (1) {\n        if (key_up) p1_y -= 7;\n        if (key_down) p1_y += 7;\n        clear;\n        rect(20, p1_y, 14, 80);\n        sleep(16);\n    }\n}"
+  },
+  {
+    "page": 59,
+    "chapter": "CH.7: #softwareHYC",
+    "title": "50 App, Enterprise, Ring & Memory Keywords",
+    "desc": "game_init; ui_box; net_socket; http_serve; ring_check; ring0_gate; mem_alloc; zero_wipe; ffi_call;",
+    "example": "#softwareHYC\nU0 Main {\n    app_init;\n    net_socket;\n    ring_check;\n    mem_alloc;\n}"
+  },
+  {
+    "page": 60,
+    "chapter": "CH.8: Packaging",
+    "title": "hypc-pkg Cross-OS Packager",
+    "desc": "Builds .hcp, .img, .iso, .hlrt, .exe, .hmrt, .deb, .aur, .sh, .bat, and .zip packages.",
+    "example": "hypc-pkg -c app.hc -o app.exe --exe\nhypc-pkg -c app.hc -o app.deb --deb"
+  },
+  {
+    "page": 61,
+    "chapter": "CH.1: Architecture",
+    "title": "U0 Main & Statement Syntax",
+    "desc": "Every HyperC program enters at U0 Main { ... } with semicolon-terminated statements and // comments.",
+    "example": "#easyHYC\nU0 Main {\n    cls;\n    \"Hello, HyperC v26!\";\n    halt;\n}"
+  },
+  {
+    "page": 62,
+    "chapter": "CH.1: Architecture",
+    "title": "#bootloader & .hcp Format",
+    "desc": "Compiles directly into a 512-byte bootable x86 sector loaded at 0x0000:0x7C00 with 0xAA55 signature.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    \"Booted from BIOS!\";\n    halt;\n}"
+  },
+  {
+    "page": 63,
+    "chapter": "CH.1: Architecture",
+    "title": "x86 Real-Mode Memory Map",
+    "desc": "0x7C00 Bootloader | 0x8000 Kernel | 0xA000 VGA 320x200 | 0xB800 Text 80x25.",
+    "example": "#sourceHYC\nU0 Main {\n    asm {\n        BITS 16\n        org 0x7C00\n        mov ax, 0xB800\n        mov es, ax\n        mov word [es:0], 0x1F48\n        cli\n        hlt\n    }\n}"
+  },
+  {
+    "page": 64,
+    "chapter": "CH.2: #easyHYC",
+    "title": "cls; & \"text\"; (BIOS Video)",
+    "desc": "cls; clears 80x25 screen (INT 10h AX=0x0003). \"text\"; prints string via INT 10h AH=0x0E.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    \"Line 1\";\n    \"Line 2\";\n    halt;\n}"
+  },
+  {
+    "page": 65,
+    "chapter": "CH.2: #easyHYC",
+    "title": "memtest; sysinfo; cpuinfo; rtc;",
+    "desc": "Hardware probes for physical RAM, x86 real-mode status, CPU readiness, and CMOS clock.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}"
+  },
+  {
+    "page": 66,
+    "chapter": "CH.2: #easyHYC",
+    "title": "tone(freq, ms); & beep;",
+    "desc": "Programs PIT Channel 2 (0x43/0x42) and PC speaker gate (0x61) for bare-metal audio.",
+    "example": "#bootloader\n#easyHYC\nU0 Main {\n    tone(30, 300);\n    tone(20, 400);\n    beep;\n    halt;\n}"
+  },
+  {
+    "page": 67,
+    "chapter": "CH.3: VGA Graphics",
+    "title": "vga; & pixel(x, y, color);",
+    "desc": "vga; enters 320x200 256-color Mode 13h. pixel(x,y,c); writes to 0xA000:Y*320+X.",
+    "example": "#bootloader\nU0 Main {\n    vga;\n    pixel(160, 100, 14);\n    halt;\n}"
+  },
+  {
+    "page": 68,
+    "chapter": "CH.3: VGA Graphics",
+    "title": "box(x, y, w, h, color); & templecross;",
+    "desc": "Draws filled VGA rectangles or full-screen royal-blue backdrop with golden Temple Cross.",
+    "example": "#bootloader\nU0 Main {\n    templecross;\n    box(24, 24, 56, 36, 11);\n    halt;\n}"
+  },
+  {
+    "page": 69,
+    "chapter": "CH.4: #NightlyHYC",
+    "title": "#add / #into / #header (.hch)",
+    "desc": "Expands modular .hch headers from ~/HyperC/include/ before compilation.",
+    "example": "#NightlyHYC\n#easyHYC\n#add \"every.hch\"\nU0 Main {\n    \"All .hch modules active!\";\n    halt;\n}"
+  },
+  {
+    "page": 70,
+    "chapter": "CH.4: #NightlyHYC",
+    "title": "#bootloader/kernel Single-File OS",
+    "desc": "Splits 1 .hc file into Stage 1 (0x7C00) and Stage 2 (0x8000) with automatic INT 13h loading.",
+    "example": "#NightlyHYC\n#easyHYC\n#bootloader/kernel\n#bootloader U0 Boot { cls; \"Stage 1\"; memtest; }\n#kernel U0 Kernel { \"Stage 2\"; sysinfo; rtc; halt; }"
+  },
+  {
+    "page": 71,
+    "chapter": "CH.5: #sourceHYC",
+    "title": "Raw Assembly & #AFP Custom CPUs",
+    "desc": "Compile 16/32/64-bit NASM assembly inside asm { ... } or target #AFP #[ArchName].",
+    "example": "#sourceHYC\nU0 Main {\n    asm { BITS 16; org 0x7C00; mov ax, 0x0013; int 0x10; cli; hlt }\n}"
+  },
+  {
+    "page": 72,
+    "chapter": "CH.6: #softwareHYC",
+    "title": "Native X11/Wayland GUI & 3D Cube",
+    "desc": "Opens native 640x480 X11 window with custom title and 3D wireframe cube (Zero Python/C).",
+    "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC v26 Native X11 Window!\");\n    cube;\n}"
+  },
+  {
+    "page": 73,
+    "chapter": "CH.6: #softwareHYC",
+    "title": "60 FPS Arcade Games (pong.hc)",
+    "desc": "Uses while(1), key_up, key_down, key_quit, clear;, rect(x,y,w,h);, and sleep(16);.",
+    "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC Pong\");\n    I64 p1_y = 160;\n    while (1) {\n        if (key_up) p1_y -= 7;\n        if (key_down) p1_y += 7;\n        clear;\n        rect(20, p1_y, 14, 80);\n        sleep(16);\n    }\n}"
+  },
+  {
+    "page": 74,
+    "chapter": "CH.7: #softwareHYC",
+    "title": "50 App, Enterprise, Ring & Memory Keywords",
+    "desc": "game_init; ui_box; net_socket; http_serve; ring_check; ring0_gate; mem_alloc; zero_wipe; ffi_call;",
+    "example": "#softwareHYC\nU0 Main {\n    app_init;\n    net_socket;\n    ring_check;\n    mem_alloc;\n}"
+  },
+  {
+    "page": 75,
+    "chapter": "CH.8: Packaging",
+    "title": "hypc-pkg Cross-OS Packager",
+    "desc": "Builds .hcp, .img, .iso, .hlrt, .exe, .hmrt, .deb, .aur, .sh, .bat, and .zip packages.",
+    "example": "hypc-pkg -c app.hc -o app.exe --exe\nhypc-pkg -c app.hc -o app.deb --deb"
+  },
+  {
+    "page": 76,
+    "chapter": "CH.1: Architecture",
+    "title": "U0 Main & Statement Syntax",
+    "desc": "Every HyperC program enters at U0 Main { ... } with semicolon-terminated statements and // comments.",
+    "example": "#easyHYC\nU0 Main {\n    cls;\n    \"Hello, HyperC v26!\";\n    halt;\n}"
+  },
+  {
+    "page": 77,
+    "chapter": "CH.1: Architecture",
+    "title": "#bootloader & .hcp Format",
+    "desc": "Compiles directly into a 512-byte bootable x86 sector loaded at 0x0000:0x7C00 with 0xAA55 signature.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    \"Booted from BIOS!\";\n    halt;\n}"
+  },
+  {
+    "page": 78,
+    "chapter": "CH.1: Architecture",
+    "title": "x86 Real-Mode Memory Map",
+    "desc": "0x7C00 Bootloader | 0x8000 Kernel | 0xA000 VGA 320x200 | 0xB800 Text 80x25.",
+    "example": "#sourceHYC\nU0 Main {\n    asm {\n        BITS 16\n        org 0x7C00\n        mov ax, 0xB800\n        mov es, ax\n        mov word [es:0], 0x1F48\n        cli\n        hlt\n    }\n}"
+  },
+  {
+    "page": 79,
+    "chapter": "CH.2: #easyHYC",
+    "title": "cls; & \"text\"; (BIOS Video)",
+    "desc": "cls; clears 80x25 screen (INT 10h AX=0x0003). \"text\"; prints string via INT 10h AH=0x0E.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    \"Line 1\";\n    \"Line 2\";\n    halt;\n}"
+  },
+  {
+    "page": 80,
+    "chapter": "CH.2: #easyHYC",
+    "title": "memtest; sysinfo; cpuinfo; rtc;",
+    "desc": "Hardware probes for physical RAM, x86 real-mode status, CPU readiness, and CMOS clock.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}"
+  },
+  {
+    "page": 81,
+    "chapter": "CH.2: #easyHYC",
+    "title": "tone(freq, ms); & beep;",
+    "desc": "Programs PIT Channel 2 (0x43/0x42) and PC speaker gate (0x61) for bare-metal audio.",
+    "example": "#bootloader\n#easyHYC\nU0 Main {\n    tone(30, 300);\n    tone(20, 400);\n    beep;\n    halt;\n}"
+  },
+  {
+    "page": 82,
+    "chapter": "CH.3: VGA Graphics",
+    "title": "vga; & pixel(x, y, color);",
+    "desc": "vga; enters 320x200 256-color Mode 13h. pixel(x,y,c); writes to 0xA000:Y*320+X.",
+    "example": "#bootloader\nU0 Main {\n    vga;\n    pixel(160, 100, 14);\n    halt;\n}"
+  },
+  {
+    "page": 83,
+    "chapter": "CH.3: VGA Graphics",
+    "title": "box(x, y, w, h, color); & templecross;",
+    "desc": "Draws filled VGA rectangles or full-screen royal-blue backdrop with golden Temple Cross.",
+    "example": "#bootloader\nU0 Main {\n    templecross;\n    box(24, 24, 56, 36, 11);\n    halt;\n}"
+  },
+  {
+    "page": 84,
+    "chapter": "CH.4: #NightlyHYC",
+    "title": "#add / #into / #header (.hch)",
+    "desc": "Expands modular .hch headers from ~/HyperC/include/ before compilation.",
+    "example": "#NightlyHYC\n#easyHYC\n#add \"every.hch\"\nU0 Main {\n    \"All .hch modules active!\";\n    halt;\n}"
+  },
+  {
+    "page": 85,
+    "chapter": "CH.4: #NightlyHYC",
+    "title": "#bootloader/kernel Single-File OS",
+    "desc": "Splits 1 .hc file into Stage 1 (0x7C00) and Stage 2 (0x8000) with automatic INT 13h loading.",
+    "example": "#NightlyHYC\n#easyHYC\n#bootloader/kernel\n#bootloader U0 Boot { cls; \"Stage 1\"; memtest; }\n#kernel U0 Kernel { \"Stage 2\"; sysinfo; rtc; halt; }"
+  },
+  {
+    "page": 86,
+    "chapter": "CH.5: #sourceHYC",
+    "title": "Raw Assembly & #AFP Custom CPUs",
+    "desc": "Compile 16/32/64-bit NASM assembly inside asm { ... } or target #AFP #[ArchName].",
+    "example": "#sourceHYC\nU0 Main {\n    asm { BITS 16; org 0x7C00; mov ax, 0x0013; int 0x10; cli; hlt }\n}"
+  },
+  {
+    "page": 87,
+    "chapter": "CH.6: #softwareHYC",
+    "title": "Native X11/Wayland GUI & 3D Cube",
+    "desc": "Opens native 640x480 X11 window with custom title and 3D wireframe cube (Zero Python/C).",
+    "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC v26 Native X11 Window!\");\n    cube;\n}"
+  },
+  {
+    "page": 88,
+    "chapter": "CH.6: #softwareHYC",
+    "title": "60 FPS Arcade Games (pong.hc)",
+    "desc": "Uses while(1), key_up, key_down, key_quit, clear;, rect(x,y,w,h);, and sleep(16);.",
+    "example": "#softwareHYC\nU0 Main {\n    window(\"HyperC Pong\");\n    I64 p1_y = 160;\n    while (1) {\n        if (key_up) p1_y -= 7;\n        if (key_down) p1_y += 7;\n        clear;\n        rect(20, p1_y, 14, 80);\n        sleep(16);\n    }\n}"
+  },
+  {
+    "page": 89,
+    "chapter": "CH.7: #softwareHYC",
+    "title": "50 App, Enterprise, Ring & Memory Keywords",
+    "desc": "game_init; ui_box; net_socket; http_serve; ring_check; ring0_gate; mem_alloc; zero_wipe; ffi_call;",
+    "example": "#softwareHYC\nU0 Main {\n    app_init;\n    net_socket;\n    ring_check;\n    mem_alloc;\n}"
+  },
+  {
+    "page": 90,
+    "chapter": "CH.8: Packaging",
+    "title": "hypc-pkg Cross-OS Packager",
+    "desc": "Builds .hcp, .img, .iso, .hlrt, .exe, .hmrt, .deb, .aur, .sh, .bat, and .zip packages.",
+    "example": "hypc-pkg -c app.hc -o app.exe --exe\nhypc-pkg -c app.hc -o app.deb --deb"
+  },
+  {
+    "page": 91,
+    "chapter": "Firmware & BIOS",
+    "title": "#biosHYC & #utilHYC Dual-Stage BIOS",
+    "desc": "Build a complete hardware maintenance BIOS utility using #NightlyHYC + #bootloader/kernel with memtest, sysinfo, cpuinfo, rtc, keyboard prompt, and VGA display checks.",
+    "example": "#NightlyHYC\n#easyHYC\n#bootloader/kernel\n\n#bootloader\nU0 Boot {\n    cls;\n    \"=== HyperC v26 BIOS & Maintenance Utility ===\";\n    memtest;\n    sysinfo;\n}\n\n#kernel\nU0 Kernel {\n    cpuinfo;\n    rtc;\n    \"Press any key for VGA Test...\";\n    keyboard;\n    vga;\n    templecross;\n    halt;\n}"
+  },
+  {
+    "page": 92,
+    "chapter": "UEFI Firmware",
+    "title": "#efiHYC Native x86-64 UEFI Shell (BOOTX64.EFI)",
+    "desc": "Compile 64-bit PE32+ EFI Subsystem (0x000A) executables directly from HyperC using efihyc or #efiHYC for real UEFI hardware and OVMF.",
+    "example": "#efiHYC\n#makerBOOT\n\nU0 Main {\n    \"HyperC v26 Native x86-64 UEFI Shell (BOOTX64.EFI)\";\n    \"Built by Kristoff Kurt Realda Lubigan (age 12)\";\n}"
+  },
+  {
+    "page": 93,
+    "chapter": "Web & Hosting",
+    "title": "#WebHYC Hostable Websites (.hcw)",
+    "desc": "Write standalone HTML5 websites in .hcw files and compile or host them directly with pure x86-64 syscalls using hypc or webhyc.",
+    "example": "#WebHYC\n\nU0 Main {\n    \"HyperC v26 #WebHYC Hosted Site\";\n    \"Zero frameworks. Pure x86-64 HTTP server.\";\n}"
+  },
+  {
+    "page": 94,
+    "chapter": "VGA Graphics",
+    "title": "VGA Mode 13h Pixel Art (Smiley Face)",
+    "desc": "Plot individual pixels at (x, y, color) in 320x200 256-color VGA linear memory (0xA000:0000).",
+    "example": "#bootloader\n#easyHYC\n\nU0 Main {\n    vga;\n    pixel(159, 92, 14);\n    pixel(163, 92, 14);\n    pixel(158, 97, 14);\n    pixel(159, 99, 14);\n    pixel(160, 100, 14);\n    pixel(161, 100, 14);\n    pixel(162, 100, 14);\n    pixel(163, 99, 14);\n    pixel(164, 97, 14);\n    halt;\n}"
+  },
+  {
+    "page": 95,
+    "chapter": "CH.2: #easyHYC",
+    "title": "memtest; sysinfo; cpuinfo; rtc;",
+    "desc": "Hardware probes for physical RAM, x86 real-mode status, CPU readiness, and CMOS clock.",
+    "example": "#bootloader\nU0 Main {\n    cls;\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}"
+  },
+  {
+    "page": 96,
+    "chapter": "CH.2: #easyHYC",
+    "title": "tone(freq, ms); & beep;",
+    "desc": "Programs PIT Channel 2 (0x43/0x42) and PC speaker gate (0x61) for bare-metal audio.",
+    "example": "#bootloader\n#easyHYC\nU0 Main {\n    tone(30, 300);\n    tone(20, 400);\n    beep;\n    halt;\n}"
+  },
+  {
+    "page": 97,
+    "chapter": "CH.3: VGA Graphics",
+    "title": "vga; & pixel(x, y, color);",
+    "desc": "vga; enters 320x200 256-color Mode 13h. pixel(x,y,c); writes to 0xA000:Y*320+X.",
+    "example": "#bootloader\nU0 Main {\n    vga;\n    pixel(160, 100, 14);\n    halt;\n}"
+  },
+  {
+    "page": 98,
+    "chapter": "CH.3: VGA Graphics",
+    "title": "box(x, y, w, h, color); & templecross;",
+    "desc": "Draws filled VGA rectangles or full-screen royal-blue backdrop with golden Temple Cross.",
+    "example": "#bootloader\nU0 Main {\n    templecross;\n    box(24, 24, 56, 36, 11);\n    halt;\n}"
+  },
+  {
+    "page": 99,
+    "chapter": "CH.4: #NightlyHYC",
+    "title": "#add / #into / #header (.hch)",
+    "desc": "Expands modular .hch headers from ~/HyperC/include/ before compilation.",
+    "example": "#NightlyHYC\n#easyHYC\n#add \"every.hch\"\nU0 Main {\n    \"All .hch modules active!\";\n    halt;\n}"
+  },
+  {
+    "page": 100,
+    "chapter": "CH.4: #NightlyHYC",
+    "title": "#bootloader/kernel Single-File OS",
+    "desc": "Splits 1 .hc file into Stage 1 (0x7C00) and Stage 2 (0x8000) with automatic INT 13h loading.",
+    "example": "#NightlyHYC\n#easyHYC\n#bootloader/kernel\n#bootloader U0 Boot { cls; \"Stage 1\"; memtest; }\n#kernel U0 Kernel { \"Stage 2\"; sysinfo; rtc; halt; }"
+  }
+]
