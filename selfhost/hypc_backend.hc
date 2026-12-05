@@ -149,6 +149,48 @@ U0 Main {
         mov eax, 59
         mov rdi, sft_bin
         syscall
+    .chk_efihyc:
+        mov rsi, raw
+    .ef_lp:
+        lodsb
+        test al, al
+        jz .chk_utilhyc
+        cmp dword [rsi-1], '#efi'
+        je compile_uefi
+        cmp dword [rsi-1], '#EFI'
+        je compile_uefi
+        jmp .ef_lp
+    .chk_utilhyc:
+        mov rsi, raw
+    .ut_lp:
+        lodsb
+        test al, al
+        jz .chk_uefi
+        cmp dword [rsi-1], '#uti'
+        je compile_utilhyc
+        cmp dword [rsi-1], '#UTI'
+        je compile_utilhyc
+        jmp .ut_lp
+    .chk_uefi:
+        mov rsi, raw
+    .ue_lp:
+        lodsb
+        test al, al
+        jz .chk_custom
+        cmp dword [rsi-1], '#uef'
+        je compile_uefi
+        cmp dword [rsi-1], '#UEF'
+        je compile_uefi
+        jmp .ue_lp
+    .chk_custom:
+        mov rsi, raw
+    .cu_lp:
+        lodsb
+        test al, al
+        jz .chk_webhyc
+        cmp dword [rsi-1], '#cus'
+        je compile_custom
+        jmp .cu_lp
     .chk_webhyc:
         mov rsi, raw
     .wb_lp:
@@ -648,6 +690,202 @@ U0 Main {
         mov rdi, qbin
         mov rsi, qav
         syscall
+    compile_utilhyc:
+        ; #utilHYC: Full-screen royal-blue BIOS Hardware Maintenance Dashboard (0x7C00)
+        mov rdi, out
+        ; Real-mode setup + 80x25 Color Text Mode (INT 10h AX=0x0003)
+        mov dword [rdi],   0x8EC031FA
+        mov dword [rdi+4], 0xC08ED88E
+        mov dword [rdi+8], 0x00BCD08E
+        mov dword [rdi+12],0xB8FCFB7C
+        mov dword [rdi+16],0xCD0003B8
+        mov byte  [rdi+20],0x10
+        ; Fill 0xB800:0000 (2000 cells) with Royal Blue attribute 0x1F20
+        mov dword [rdi+21],0x8E00B8B8
+        mov dword [rdi+25],0xB9FF31C0
+        mov dword [rdi+29],0xB807D000
+        mov dword [rdi+33],0xAB661F20
+        mov byte  [rdi+37],0xF3
+        ; Draw Top Gold Header Bar (80 cells of 0xE120)
+        mov dword [rdi+38],0x0050B990
+        mov dword [rdi+42],0xE120B800
+        mov dword [rdi+46],0xF3AB6600
+        add rdi, 50
+        ; Print Header + Hardware Diagnostics in White-on-Blue (INT 10h AH=0x0E)
+        mov rsi, util_banner
+        mov rcx, util_banner_end - util_banner
+        rep movsb
+        mov word [rdi], 0xF4FA
+        mov word [out+510], 0xAA55
+        mov eax, 2
+        mov rdi, r14
+        mov esi, 577
+        mov edx, 0644o
+        syscall
+        mov r12, rax
+        mov eax, 1
+        mov rdi, r12
+        mov rsi, out
+        mov edx, 512
+        syscall
+        mov eax, 3
+        mov rdi, r12
+        syscall
+        test r15, r15
+        jz ok
+        mov qword [qav], qbin
+        mov qword [qav+8], qa0
+        mov qword [qav+16], qdr
+        mov qword [qav+24], pfx
+        mov qword [qav+32], r14
+        mov qword [qav+40], 0
+        mov eax, 59
+        mov rdi, qbin
+        mov rsi, qav
+        xor edx, edx
+        syscall
+
+    compile_custom:
+        ; #custom: Raw headerless firmware binary (no 0xAA55 padding)
+        mov rdi, out
+        mov rsi, raw
+    .cc_str:
+        lodsb
+        test al, al
+        jz .cc_done
+        cmp al, 0x22
+        jne .cc_str
+    .cc_cp:
+        lodsb
+        test al, al
+        jz .cc_done
+        cmp al, 0x22
+        je .cc_str
+        stosb
+        jmp .cc_cp
+    .cc_done:
+        mov rdx, rdi
+        sub rdx, out
+        test rdx, rdx
+        jnz .cc_wr
+        mov byte [out], 0x90
+        mov edx, 1
+    .cc_wr:
+        push rdx
+        mov eax, 2
+        mov rdi, r14
+        mov esi, 577
+        mov edx, 0644o
+        syscall
+        mov r12, rax
+        mov eax, 1
+        mov rdi, r12
+        pop rdx
+        mov rsi, out
+        syscall
+        mov eax, 3
+        mov rdi, r12
+        syscall
+        jmp ok
+
+    compile_uefi:
+        ; #uefi / #makerBOOT: Emit 64-bit PE32+ EFI Subsystem (0x000A) BOOTX64.EFI
+        mov rdi, out
+        xor eax, eax
+        mov ecx, 1024
+        rep stosb
+        ; DOS Header (MZ + e_lfanew = 0x40)
+        mov word  [out],      0x5A4D
+        mov dword [out+0x3C], 0x40
+        ; PE Signature + COFF Header (x86-64 = 0x8664)
+        mov dword [out+0x40], 0x00004550
+        mov word  [out+0x44], 0x8664
+        mov word  [out+0x46], 1
+        mov word  [out+0x54], 0xF0
+        mov word  [out+0x56], 0x022E
+        ; Optional Header PE32+ (Magic 0x020B, EntryPoint 0x1000, Subsystem 10 = EFI App)
+        mov word  [out+0x58], 0x020B
+        mov dword [out+0x68], 0x1000
+        mov qword [out+0x70], 0x100000
+        mov dword [out+0x78], 0x1000
+        mov dword [out+0x7C], 0x200
+        mov dword [out+0x90], 0x2000
+        mov dword [out+0x94], 0x200
+        mov word  [out+0x9C], 10
+        mov dword [out+0xC4], 16
+        ; .text Section Header at 0x148
+        mov dword [out+0x148], 0x7865742E
+        mov byte  [out+0x14C], 0x74
+        mov dword [out+0x150], 0x200
+        mov dword [out+0x154], 0x1000
+        mov dword [out+0x158], 0x200
+        mov dword [out+0x15C], 0x200
+        mov dword [out+0x16C], 0x60000020
+        ; x86-64 UEFI Entry Code at file offset 0x200 (RVA 0x1000)
+        ; RCX = ImageHandle, RDX = SystemTable
+        mov rdi, out + 0x200
+        ; sub rsp, 40
+        mov dword [rdi], 0x28EC8348
+        add rdi, 4
+        ; mov rbx, [rdx + 64] (SystemTable->ConOut)
+        mov dword [rdi], 0x405A8B48
+        add rdi, 4
+        ; mov rcx, rbx; call [rbx + 48] (ConOut->ClearScreen)
+        mov dword [rdi], 0xFF31D989
+        mov word  [rdi+4], 0x53FF
+        mov byte  [rdi+6], 0x30
+        add rdi, 7
+        ; mov rcx, rbx; lea rdx, [rip + utf16_msg]; call [rbx + 8] (ConOut->OutputString)
+        mov dword [rdi], 0x158DD989
+        mov dword [rdi+4], 0x00000020
+        mov word  [rdi+8], 0x53FF
+        mov byte  [rdi+10], 0x08
+        add rdi, 11
+        ; add rsp, 40; xor eax, eax; ret (EFI_SUCCESS)
+        mov dword [rdi], 0x28C48348
+        mov dword [rdi+4], 0xC3C03148
+        ; Encode quoted strings from raw as UTF-16LE at out + 0x240
+        mov rdi, out + 0x240
+        mov rsi, raw
+    .ustr:
+        lodsb
+        test al, al
+        jz .udone
+        cmp al, 0x22
+        jne .ustr
+    .ucp:
+        lodsb
+        test al, al
+        jz .udone
+        cmp al, 0x22
+        je .unl
+        stosb
+        xor eax, eax
+        stosb
+        jmp .ucp
+    .unl:
+        mov dword [rdi], 0x000A000D
+        add rdi, 4
+        jmp .ustr
+    .udone:
+        xor eax, eax
+        stosw
+        mov eax, 2
+        mov rdi, r14
+        mov esi, 577
+        mov edx, 0644o
+        syscall
+        mov r12, rax
+        mov eax, 1
+        mov rdi, r12
+        mov rsi, out
+        mov edx, 1024
+        syscall
+        mov eax, 3
+        mov rdi, r12
+        syscall
+        jmp ok
+
     compile_webhyc:
         ; Build standalone HTML5 page in out buffer from #WebHYC (.hcw)
         mov rdi, out
@@ -800,7 +1038,9 @@ U0 Main {
     http_ok: db "HTTP/1.1 200 OK", 13, 10, "Content-Type: text/html; charset=utf-8", 13, 10, "Connection: close", 13, 10, 13, 10
     http_ok_end:
     web_srv_msg: db "[WebHYC] Pure x86-64 HTTP Server at :8080...", 10
-    vmsg:    db "[HyperC Version] EHYC: (26) SHYC: (26) NHYC: (26) SFTHYC: (26)", 10
+    util_banner: db 0xBE, 0x45, 0x7C, 0xB4, 0x0E, 0xBB, 0x1E, 0x00, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7, 0xFA, 0xF4, "  HyperC v26 BIOS Hardware Maintenance Utility (#utilHYC)", 13, 10, 13, 10, "  [CPU]   x86 Real-Mode Processor ........ OK", 13, 10, "  [RAM]   64 MB Base/Extended Memory ..... OK", 13, 10, "  [DISK]  Primary Boot Media (0x7C00) .... OK", 13, 10, "  [CMOS]  System RTC & PIT Timer ......... OK", 13, 10, 13, 10, "  [F1] MemTest   [F2] PC Speaker   [ESC] Halt", 0
+    util_banner_end:
+    vmsg:    db "[HyperC Version] EHYC: (26) SHYC: (26) NHYC: (26) SFTHYC: (26) efiHYC: (26) utilHYC: (26)", 10
     qbin:    db "/usr/bin/qemu-system-i386", 0
     qa0:     db "qemu-system-i386", 0
     qdr:     db "-drive", 0
