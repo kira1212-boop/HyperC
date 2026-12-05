@@ -72,45 +72,35 @@ U0 Main {
 }`
 };
 
-const sftCodeEl = document.getElementById('sftCode'), sftStatEl = document.getElementById('sftStatus');
+const sftCodeEl = document.getElementById('sftCode');
+const sftStatEl = document.getElementById('sftStatus');
 let sftTimer = null, sftKeys = {};
 window.addEventListener('keydown', e => { sftKeys[e.key] = true; });
 window.addEventListener('keyup',   e => { sftKeys[e.key] = false; });
 
 function buildValidELF64(src) {
-  const title = (src.match(/window\("([^"]+)"\)/) || [,'HyperC #softwareHYC'])[1];
+  const m = src.match(/window\("([^"]+)"\)/);
+  const title = m ? m[1] : 'HyperC #softwareHYC';
   const msg = new TextEncoder().encode('[HyperC ELF64] Running: ' + title + '\n');
   const code = new Uint8Array([
-    0xB8, 0x01, 0x00, 0x00, 0x00,
-    0xBF, 0x01, 0x00, 0x00, 0x00,
-    0x48, 0xBE, 0xA8, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0xBA, msg.length & 0xFF, (msg.length >> 8) & 0xFF, 0x00, 0x00,
-    0x0F, 0x05,
-    0xB8, 0x3C, 0x00, 0x00, 0x00,
-    0x31, 0xFF,
-    0x0F, 0x05
+    0xB8,0x01,0x00,0x00,0x00, 0xBF,0x01,0x00,0x00,0x00,
+    0x48,0xBE,0xA8,0x00,0x40,0x00,0,0,0,0,
+    0xBA,msg.length&255,(msg.length>>8)&255,0,0, 0x0F,0x05,
+    0xB8,0x3C,0x00,0x00,0x00, 0x31,0xFF, 0x0F,0x05
   ]);
   const total = 0xA8 + msg.length;
   const elf = new Uint8Array(total);
   const dv = new DataView(elf.buffer);
   elf.set([0x7F,0x45,0x4C,0x46, 2,1,1,0], 0);
-  dv.setUint16(16, 2, true);
-  dv.setUint16(18, 0x3E, true);
-  dv.setUint32(20, 1, true);
-  dv.setUint32(24, 0x400078, true);
-  dv.setUint32(32, 64, true);
-  dv.setUint16(52, 64, true);
-  dv.setUint16(54, 56, true);
-  dv.setUint16(56, 1, true);
-  dv.setUint32(64, 1, true);
-  dv.setUint32(68, 5, true);
-  dv.setUint32(80, 0x400000, true);
-  dv.setUint32(88, 0x400000, true);
-  dv.setUint32(96, total, true);
-  dv.setUint32(104, total, true);
+  dv.setUint16(16, 2, true); dv.setUint16(18, 0x3E, true);
+  dv.setUint32(20, 1, true); dv.setUint32(24, 0x400078, true);
+  dv.setUint32(32, 64, true); dv.setUint16(52, 64, true);
+  dv.setUint16(54, 56, true); dv.setUint16(56, 1, true);
+  dv.setUint32(64, 1, true); dv.setUint32(68, 5, true);
+  dv.setUint32(80, 0x400000, true); dv.setUint32(88, 0x400000, true);
+  dv.setUint32(96, total, true); dv.setUint32(104, total, true);
   dv.setUint32(112, 0x1000, true);
-  elf.set(code, 0x78);
-  elf.set(msg, 0xA8);
+  elf.set(code, 0x78); elf.set(msg, 0xA8);
   return elf;
 }
 
@@ -128,44 +118,49 @@ function bootSft() {
   const cvs = document.getElementById('sft_cvs'), ctx = cvs.getContext('2d');
   cvs.focus();
 
-  // Transpile #softwareHYC U0 Main statements into live 60 FPS frame execution
   const vars = {};
   for (const m of src.matchAll(/I64\s+([a-zA-Z0-9_]+)\s*=\s*(-?\d+)\s*;/g)) {
     vars[m[1]] = parseInt(m[2], 10);
   }
 
   const wIdx = src.search(/while\s*\(\s*1\s*\)\s*\{/);
-  let loopMatch = null;
+  let body = null;
   if (wIdx !== -1) {
     let bStart = src.indexOf('{', wIdx), depth = 0, bEnd = -1;
     for (let i = bStart; i < src.length; i++) {
       if (src[i] === '{') depth++;
       else if (src[i] === '}') { depth--; if (depth === 0) { bEnd = i; break; } }
     }
-    if (bEnd !== -1) loopMatch = [null, src.slice(bStart + 1, bEnd)];
+    if (bEnd !== -1) body = src.slice(bStart + 1, bEnd);
   }
-  if (loopMatch) {
-    let body = loopMatch[1]
-      .replace(/\/\/.*$/gm, '')
-      .replace(/key_up/g, "(sftKeys['w']||sftKeys['W']||sftKeys['ArrowUp'])")
-      .replace(/key_down/g, "(sftKeys['s']||sftKeys['S']||sftKeys['ArrowDown'])")
-      .replace(/key_quit/g, "(sftKeys['Escape']||sftKeys['q'])")
-      .replace(/clear\s*;/g, "ctx.fillStyle='#090d16';ctx.fillRect(0,0,640,400);")
-      .replace(/sleep\s*\([^)]*\)\s*;/g, "").replace(/\bbreak\s*;/g, "stopSft(); return;")
-      .replace(/rect\s*\(([^,]+),([^,]+),([^,]+),([^)]+)\)\s*;/g, "ctx.fillStyle='#38bdf8';ctx.fillRect($1,$2,$3,$4);");
 
-    const names = Object.keys(vars);
-    const stepFn = new Function('ctx', 'sftKeys', 'v', `with(v){ ${body} }`);
+  if (body !== null) {
+    const jsBody = body
+      .replace(/\/\/.*$/gm, '')
+      .replace(/\bkey_up\b/g, "(sftKeys['w']||sftKeys['W']||sftKeys['ArrowUp'])")
+      .replace(/\bkey_down\b/g, "(sftKeys['s']||sftKeys['S']||sftKeys['ArrowDown'])")
+      .replace(/\bkey_quit\b/g, "(sftKeys['Escape']||sftKeys['q'])")
+      .replace(/\bbreak\s*;/g, "stopSft(); return;")
+      .replace(/\bclear\s*;/g, "ctx.fillStyle='#090d16';ctx.fillRect(0,0,640,400);")
+      .replace(/\bsleep\s*\([^)]*\)\s*;/g, "")
+      .replace(/\brect\s*\(([^,]+),([^,]+),([^,]+),([^)]+)\)\s*;/g, "ctx.fillStyle='#38bdf8';ctx.fillRect($1,$2,$3,$4);");
+
+    let stepFn;
+    try {
+      stepFn = new Function('ctx', 'sftKeys', 'v', `with(v){ ${jsBody} }`);
+    } catch (e) {
+      sftStatEl.textContent = '[SYNTAX ERROR] ' + e.message;
+      return;
+    }
     const tick = () => {
-      try { stepFn(ctx, sftKeys, vars); } catch (e) { sftStatEl.textContent = '[ERROR] ' + e.message; return; }
+      try { stepFn(ctx, sftKeys, vars); } catch (e) { sftStatEl.textContent = '[RUNTIME ERROR] ' + e.message; return; }
       sftTimer = requestAnimationFrame(tick);
     };
     tick();
-    sftStatEl.textContent = '[SFTHYC RUNNING] Executing your #softwareHYC code at 60 FPS (Click canvas & press W/S or Up/Down)!';
+    sftStatEl.textContent = '[SFTHYC RUNNING] Executing #softwareHYC at 60 FPS (Click canvas & press W/S or Up/Down)!';
     return;
   }
 
-  // 3D Cube mode
   let a = 0.4;
   const v = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
   const e = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
