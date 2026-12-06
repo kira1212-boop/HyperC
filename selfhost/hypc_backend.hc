@@ -139,7 +139,7 @@ U0 Main {
     .chk_sft:
         lodsb
         test al, al
-        jz .chk_ehyc
+        jz .chk_elf64
         cmp dword [rsi-1], '#sof'
         jne .chk_sft
         mov rcx, [rsp]
@@ -149,6 +149,17 @@ U0 Main {
         mov eax, 59
         mov rdi, sft_bin
         syscall
+    .chk_elf64:
+        mov rsi, raw
+    .el_lp:
+        lodsb
+        test al, al
+        jz .chk_efihyc
+        cmp dword [rsi-1], '#elf'
+        je compile_elf64
+        cmp dword [rsi-1], '#ELF'
+        je compile_elf64
+        jmp .el_lp
     .chk_efihyc:
         mov rsi, raw
     .ef_lp:
@@ -690,6 +701,66 @@ U0 Main {
         mov rdi, qbin
         mov rsi, qav
         syscall
+    compile_elf64:
+        ; #elf64: Self-hosted 64-bit Linux ELF64 compiler (passes asm { ... } straight to NASM -f bin)
+        mov rdi, out
+        mov rsi, raw
+    .ef_find:
+        lodsb
+        test al, al
+        jz .ef_done
+        cmp dword [rsi-1], 'asm '
+        jne .ef_find
+    .ef_brace:
+        lodsb
+        test al, al
+        jz .ef_done
+        cmp al, '{'
+        jne .ef_brace
+        mov ecx, 1
+    .ef_copy:
+        lodsb
+        test al, al
+        jz .ef_done
+        cmp al, '{'
+        jne .ef_chk_close
+        inc ecx
+        stosb
+        jmp .ef_copy
+    .ef_chk_close:
+        cmp al, '}'
+        jne .ef_store
+        dec ecx
+        jz .ef_done
+    .ef_store:
+        stosb
+        jmp .ef_copy
+    .ef_done:
+        mov rdx, rdi
+        sub rdx, out
+        push rdx
+        mov eax, 2
+        mov rdi, elf_tmp
+        mov esi, 577
+        mov edx, 0644o
+        syscall
+        mov r12, rax
+        mov eax, 1
+        mov rdi, r12
+        pop rdx
+        mov rsi, out
+        syscall
+        mov eax, 3
+        mov rdi, r12
+        syscall
+        ; Invoke NASM -f bin elf_tmp -o r14 (direct x86-64 execve syscall, zero Python/C)
+        mov [nasm_av+32], r14
+        mov eax, 59
+        mov rdi, nasm_bin
+        mov rsi, nasm_av
+        xor edx, edx
+        syscall
+
     compile_utilhyc:
         ; #utilHYC: Full-screen royal-blue BIOS Hardware Maintenance Dashboard (0x7C00)
         mov rdi, out
@@ -717,6 +788,65 @@ U0 Main {
         rep movsb
         mov word [rdi], 0xF4FA
         mov word [out+510], 0xAA55
+        ; Check if #kernel1 exists in raw -> emit Stage 2 -> Stage 3 (0xA000, Sector 18) loader
+        mov rsi, raw
+    .find_k1:
+        lodsb
+        test al, al
+        jz .no_k1
+        cmp dword [rsi-1], 'nel1'
+        jne .find_k1
+        ; Emit INT 13h AH=0x02 (read 16 sectors from Sector 18 into 0x0000:0xA000) + far jmp 0x0000:0xA000
+        mov dword [rdi],    0x12B910B8
+        mov dword [rdi+4],  0xF6300000
+        mov dword [rdi+8],  0xCDA000BB
+        mov dword [rdi+12], 0xA000EA13
+        mov word  [rdi+16], 0x0000
+        add rdi, 18
+        ; Compile Stage 3 (#kernel1) into out + 8704 (Sector 18 = offset 17*512 = 8704)
+        mov rdi, out + 8704
+        mov rbx, 0xA000
+        ; Copy quoted strings from after 'nel1' as INT 10h prints
+    .k1_scan:
+        lodsb
+        test al, al
+        jz .k1_end
+        cmp al, '"'
+        jne .k1_scan
+        mov r8, rdi
+        add rdi, 2
+        mov r9, rdi
+    .k1_str:
+        lodsb
+        test al, al
+        jz .k1_end
+        cmp al, '"'
+        je .k1_str_done
+        stosb
+        jmp .k1_str
+    .k1_str_done:
+        mov byte [rdi], 13
+        mov byte [rdi+1], 10
+        mov byte [rdi+2], 0
+        add rdi, 3
+        mov rax, rdi
+        sub rax, r9
+        mov byte [r8], 0xEB
+        mov [r8+1], al
+        mov rdx, r9
+        sub rdx, out + 8704
+        add rdx, 0xA000
+        mov byte [rdi], 0xBE
+        mov [rdi+1], dx
+        mov dword [rdi+3], 0x000FB40E
+        mov dword [rdi+7], 0xC084AC00
+        mov dword [rdi+11], 0x10CD0474
+        mov word  [rdi+15], 0xF7EB
+        add rdi, 17
+        jmp .k1_scan
+    .k1_end:
+        mov word [rdi], 0xF4FA
+    .no_k1:
         mov eax, 2
         mov rdi, r14
         mov esi, 577
@@ -1040,6 +1170,12 @@ U0 Main {
     web_srv_msg: db "[WebHYC] Pure x86-64 HTTP Server at :8080...", 10
     util_banner: db 0xBE, 0x45, 0x7C, 0xB4, 0x0E, 0xBB, 0x1E, 0x00, 0xAC, 0x84, 0xC0, 0x74, 0x04, 0xCD, 0x10, 0xEB, 0xF7, 0xFA, 0xF4, "  HyperC v26 BIOS Hardware Maintenance Utility (#utilHYC)", 13, 10, 13, 10, "  [CPU]   x86 Real-Mode Processor ........ OK", 13, 10, "  [RAM]   64 MB Base/Extended Memory ..... OK", 13, 10, "  [DISK]  Primary Boot Media (0x7C00) .... OK", 13, 10, "  [CMOS]  System RTC & PIT Timer ......... OK", 13, 10, 13, 10, "  [F1] MemTest   [F2] PC Speaker   [ESC] Halt", 0
     util_banner_end:
+    elf_tmp:  db "/dev/shm/hc_elf64.asm", 0
+    nasm_bin: db "/usr/bin/nasm", 0
+    nasm_f:   db "-f", 0
+    nasm_fmt: db "bin", 0
+    nasm_o:   db "-o", 0
+    nasm_av:  dq nasm_bin, nasm_f, nasm_fmt, nasm_o, 0, elf_tmp, 0
     vmsg:    db "[HyperC Version] EHYC: (26) SHYC: (26) NHYC: (26) SFTHYC: (26) efiHYC: (26) utilHYC: (26)", 10
     qbin:    db "/usr/bin/qemu-system-i386", 0
     qa0:     db "qemu-system-i386", 0

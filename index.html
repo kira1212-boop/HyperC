@@ -227,6 +227,7 @@ bootSft();
         <option value="easy">#easyHYC — Boot + Text + Probes</option>
         <option value="vga">#easyHYC — VGA Temple Cross + Box</option>
         <option value="dual">#NightlyHYC — #bootloader/kernel</option>
+        <option value="tri">#NightlyHYC — #bootloader/kernel/kernel1 (3-Stage)</option>
         <option value="web">#WebHYC — Hostable Website (.hcw)</option>
       </select>
       <select id="fmt"><option value="hcp">.hcp (512B)</option><option value="img">.img (1.44MB)</option><option value="hcw">.hcw</option><option value="hlrt">.hlrt</option><option value="efi">.efi (UEFI x64)</option>
@@ -283,6 +284,7 @@ bootSft();
 </div>
 <div class="dock">
   <a href="/install.sh" download><button>Linux (.sh)</button></a>
+  <a href="/update.sh" download><button>Update (.sh)</button></a>
   <a href="/install.bat" download><button>Windows (.bat)</button></a>
   <a href="/dist/HyperC.app/Contents/MacOS/HyperC" download="HyperC-macOS.app"><button>macOS (.app)</button></a>
   <a href="/install.sh" download><button>Android (.sh)</button></a>
@@ -293,6 +295,7 @@ bootSft();
 const PRESETS = {
   easy: '#bootloader\n#easyHYC\n\nU0 Main {\n    cls;\n    "HyperC v26 Booted on Real x86 CPU!";\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}',
   vga:  '#bootloader\n#easyHYC\n\nU0 Main {\n    vga;\n    templecross;\n    box(24, 24, 56, 36, 11);\n    pixel(160, 100, 15);\n    halt;\n}',
+  tri: '#NightlyHYC\n#easyHYC\n#bootloader/kernel/kernel1\n\n#bootloader\nU0 Boot {\n    cls;\n    "[STAGE 1] 0x7C00 Bootloader -> Loading Kernel...";\n    memtest;\n}\n\n#kernel\nU0 Kernel {\n    "[STAGE 2] 0x8000 Kernel -> Loading Kernel1...";\n    sysinfo;\n}\n\n#kernel1\nU0 Kernel1 {\n    "[STAGE 3] 0xA000 Secondary Kernel Active!";\n    rtc;\n    halt;\n}',
   dual: '#NightlyHYC\n#easyHYC\n#bootloader/kernel\n\n#bootloader\nU0 Boot {\n    cls;\n    "[STAGE 1] 0x7C00 -> Loading Kernel...";\n    memtest;\n}\n\n#kernel\nU0 Kernel {\n    "[STAGE 2] 0x8000 Active!";\n    sysinfo;\n    rtc;\n    halt;\n}',
   web:  '#WebHYC\n\nU0 Main {\n    "HyperC v26 #WebHYC Hosted Site";\n    "Created by Kristoff Kurt Realda Lubigan at age 12.";\n}'
 };
@@ -321,8 +324,9 @@ function compileEFI64(src) {
 
 function compileX86(src, fmt) {
   if (fmt === 'efi') return compileEFI64(src);
-  const dual = src.includes('#kernel') && (src.includes('er/k') || src.includes('el/b'));
-  const raw = new Uint8Array(fmt === 'img' ? 1474560 : (dual ? 8704 : 512));
+  const tri  = src.includes('#kernel1') && src.includes('el/k');
+  const dual = !tri && src.includes('#kernel') && (src.includes('er/k') || src.includes('el/b'));
+  const raw = new Uint8Array(fmt === 'img' ? 1474560 : (tri ? 16896 : (dual ? 8704 : 512)));
   let p = 0;
   const eStr = (s, org, off) => {
     const bs = [...s].map(c => c.charCodeAt(0)).concat([13, 10, 0]);
@@ -480,6 +484,7 @@ sftCodeEl.value = localStorage.getItem('hyc_sft_src') || SFT_PRESETS.cube;
 const PRESETS = {
   easy: '#bootloader\n#easyHYC\n\nU0 Main {\n    cls;\n    "HyperC v26 Booted on Real x86 CPU!";\n    memtest;\n    sysinfo;\n    cpuinfo;\n    rtc;\n    halt;\n}',
   vga:  '#bootloader\n#easyHYC\n\nU0 Main {\n    vga;\n    templecross;\n    box(24, 24, 56, 36, 11);\n    pixel(160, 100, 15);\n    halt;\n}',
+  tri: '#NightlyHYC\n#easyHYC\n#bootloader/kernel/kernel1\n\n#bootloader\nU0 Boot {\n    cls;\n    "[STAGE 1] 0x7C00 Bootloader -> Loading Kernel...";\n    memtest;\n}\n\n#kernel\nU0 Kernel {\n    "[STAGE 2] 0x8000 Kernel -> Loading Kernel1...";\n    sysinfo;\n}\n\n#kernel1\nU0 Kernel1 {\n    "[STAGE 3] 0xA000 Secondary Kernel Active!";\n    rtc;\n    halt;\n}',
   dual: '#NightlyHYC\n#easyHYC\n#bootloader/kernel\n\n#bootloader\nU0 Boot {\n    cls;\n    "[STAGE 1] 0x7C00 -> Loading Kernel...";\n    memtest;\n}\n\n#kernel\nU0 Kernel {\n    "[STAGE 2] 0x8000 Active!";\n    sysinfo;\n    rtc;\n    halt;\n}',
   web:  '#WebHYC\n\nU0 Main {\n    "HyperC v26 #WebHYC Hosted Site";\n    "Created by Kristoff Kurt Realda Lubigan at age 12.";\n}'
 };
@@ -508,8 +513,9 @@ function compileEFI64(src) {
 
 function compileX86(src, fmt) {
   if (fmt === 'efi') return compileEFI64(src);
-  const dual = src.includes('#kernel') && (src.includes('er/k') || src.includes('el/b'));
-  const raw = new Uint8Array(fmt === 'img' ? 1474560 : (dual ? 8704 : 512));
+  const tri  = src.includes('#kernel1') && src.includes('el/k');
+  const dual = !tri && src.includes('#kernel') && (src.includes('er/k') || src.includes('el/b'));
+  const raw = new Uint8Array(fmt === 'img' ? 1474560 : (tri ? 16896 : (dual ? 8704 : 512)));
   let p = 0;
   const eStr = (s, org, off) => {
     const bs = [...s].map(c => c.charCodeAt(0)).concat([13, 10, 0]);

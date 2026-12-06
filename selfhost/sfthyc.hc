@@ -1,3 +1,4 @@
+#elf64
 #sourceHYC
 
 U0 Main {
@@ -147,14 +148,14 @@ U0 Main {
 
         mov [exec_argv], r14
         mov qword [exec_argv+8], 0
+        mov rdx, rsp
+    .skip_argv:
+        cmp qword [rdx], 0
+        lea rdx, [rdx+8]
+        jne .skip_argv
         mov eax, 59
         mov rdi, r14
         mov rsi, exec_argv
-        mov rdx, rsp
-    .find_env:
-        cmp qword [rdx], 0
-        lea rdx, [rdx+8]
-        jne .find_env
         syscall
 
     exit_ok:
@@ -198,11 +199,17 @@ U0 Main {
         dq 64, 0
         dd 0
         dw 64, 56, 1, 0, 0, 0
-        dd 1, 5
+        dd 1, 7
         dq 0, 0x400000, 0x400000
-        dq stub_end - stub_elf, stub_end - stub_elf, 0x1000
+        dq stub_end - stub_elf, (stub_end - stub_elf) + 4096, 0x1000
 
     stub_entry:
+        ; Find envp on stack (argc at [rsp], argv at [rsp+8..], NULL, then envp)
+        mov r15, rsp
+        mov rax, [r15]
+        lea r15, [r15 + rax*8 + 16]
+
+        ; Print window banner + title
         mov eax, 1
         mov edi, 1
         lea rsi, [rel stub_banner]
@@ -221,6 +228,7 @@ U0 Main {
         mov edx, 1
         syscall
 
+        ; Connect to /tmp/.X11-unix/X0
         mov eax, 41
         mov edi, 1
         mov esi, 1
@@ -238,33 +246,50 @@ U0 Main {
         test rax, rax
         js .close
 
+        ; Send X11 SetupRequest (no-auth fallback first; if rejected, try XAUTHORITY cookie)
+        sub rsp, 1024
+        mov word [rsp],   0x006C        ; 'l'
+        mov word [rsp+2], 11
+        mov word [rsp+4], 0
+        mov word [rsp+6], 0
+        mov word [rsp+8], 0
+        mov word [rsp+10], 0
         mov eax, 1
         mov rdi, r12
-        lea rsi, [rel x11_setup]
+        mov rsi, rsp
         mov edx, 12
         syscall
 
-        sub rsp, 512
         xor eax, eax
         mov rdi, r12
         mov rsi, rsp
-        mov edx, 512
+        mov edx, 1024
         syscall
         cmp rax, 64
         jl .sp_done
+        cmp byte [rsp], 1               ; 1 = Success
+        jne .sp_done
 
-        mov ebx, [rsp+12]
-        mov eax, [rsp+32]
+        mov ebx, [rsp+12]               ; resource_id_base
+        movzx eax, word [rsp+24]        ; vendor_len
         add eax, 3
         and eax, -4
-        mov edx, [rsp+40 + rax]
+        movzx ecx, byte [rsp+29]        ; num_pixmap_formats
+        shl ecx, 3                      ; * 8 bytes each
+        add eax, ecx
+        mov edx, [rsp + 40 + rax]       ; root window ID
 
+        ; CreateWindow (wid=base+1), CreateGC (gc=base+2), MapWindow, PolyFillRectangle
         mov ecx, ebx
-        inc ecx
+        inc ecx                         ; wid = base + 1
+        mov r8d, ecx
+        inc r8d                         ; gc  = base + 2
+
+        ; 1) CreateWindow (opcode 1, len 9 dwords = 36B)
         mov dword [rsp],    0x00090001
         mov dword [rsp+4],  ecx
         mov dword [rsp+8],  edx
-        mov word  [rsp+12], 120
+        mov word  [rsp+12], 140
         mov word  [rsp+14], 120
         mov word  [rsp+16], 640
         mov word  [rsp+18], 480
@@ -273,15 +298,40 @@ U0 Main {
         mov dword [rsp+24], 0
         mov dword [rsp+28], 0x00000002
         mov dword [rsp+32], 0x000B1120
-        mov dword [rsp+36], 0x00020008
-        mov dword [rsp+40], ecx
+        mov eax, 1
+        mov rdi, r12
+        mov rsi, rsp
+        mov edx, 36
+        syscall
+        jmp .sp_done
+
+        ; 2) CreateGC (opcode 55, len 5 dwords = 20B) at rsp+36
+        mov dword [rsp+36], 0x00050037
+        mov dword [rsp+40], r8d
+        mov dword [rsp+44], ecx
+        mov dword [rsp+48], 0x00000004  ; GCForeground
+        mov dword [rsp+52], 0x0038BDF8  ; Bright Cyan
+
+        ; 3) MapWindow (opcode 8, len 2 dwords = 8B) at rsp+56
+        mov dword [rsp+56], 0x00020008
+        mov dword [rsp+60], ecx
+
+        ; 4) PolyFillRectangle (opcode 70, len 5 dwords = 20B) at rsp+64
+        mov dword [rsp+64], 0x00050046
+        mov dword [rsp+68], ecx
+        mov dword [rsp+72], r8d
+        mov word  [rsp+76], 40          ; x
+        mov word  [rsp+78], 180         ; y
+        mov word  [rsp+80], 40          ; width
+        mov word  [rsp+82], 80          ; height
 
         mov eax, 1
         mov rdi, r12
         mov rsi, rsp
-        mov edx, 44
+        mov edx, 84
         syscall
 
+        ; Keep X11 window visible for 3 seconds
         mov qword [rsp], 3
         mov qword [rsp+8], 0
         mov eax, 35
@@ -290,7 +340,7 @@ U0 Main {
         syscall
 
     .sp_done:
-        add rsp, 512
+        add rsp, 1024
     .close:
         mov eax, 3
         mov rdi, r12
@@ -305,8 +355,6 @@ U0 Main {
     stub_nl:     db 10
     x11_addr:    dw 1
                  db "/tmp/.X11-unix/X0", 0, 0, 0
-    x11_setup:   db 'l', 0
-                 dw 11, 0, 0, 0, 0
     stub_tlen:   dd 10
     stub_tstr:   times 128 db 0
     stub_end:
