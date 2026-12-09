@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -e
+SCRIPT="$1"
+[ -z "$SCRIPT" ] && { echo "Usage: hypc-link link.hcl [--run]"; exit 1; }
+DIR="$(cd "$(dirname "$SCRIPT")" && pwd)"
+
+resolve() {
+    local p="$1"
+    if [ -f "$p" ]; then echo "$p"
+    elif [ -f "$DIR$p" ]; then echo "$DIR$p"
+    elif [ -f "$DIR/$p" ]; then echo "$DIR/$p"
+    else echo "$DIR/${p#/}"; fi
+}
+
+build_if_needed() {
+    local out_f="$1"
+    [ -z "$out_f" ] && return 0
+    local src_f="${out_f%.*}.hc"
+    if [ -f "$src_f" ] && { [ ! -f "$out_f" ] || [ "$src_f" -nt "$out_f" ]; }; then
+        echo "[HCL BUILD] Compiling $src_f -> $out_f"
+        hypc -c "$src_f" -o "$out_f"
+    fi
+}
+
+OUT=""; OUT1=""; OUT2=""; OUT3=""
+while IFS='=' read -r k v; do
+    k=$(echo "$k" | xargs); v=$(echo "$v" | xargs)
+    case "$k" in
+        out)  OUT="$(resolve "$v")" ;;
+        out1) OUT1="$(resolve "$v")" ;;
+        out2) OUT2="$(resolve "$v")" ;;
+        out3) OUT3="$(resolve "$v")" ;;
+    esac
+done < <(grep '=' "$SCRIPT")
+
+build_if_needed "$OUT1"
+build_if_needed "$OUT2"
+build_if_needed "$OUT3"
+
+[ ! -f "$OUT1" ] && { echo "[HCL ERROR] Missing out1: $OUT1"; exit 1; }
+dd if=/dev/zero of="$OUT" bs=512 count=64 status=none
+dd if="$OUT1" of="$OUT" bs=512 conv=notrunc status=none
+[ -n "$OUT2" ] && [ -f "$OUT2" ] && dd if="$OUT2" of="$OUT" bs=512 seek=1 conv=notrunc status=none
+[ -n "$OUT3" ] && [ -f "$OUT3" ] && dd if="$OUT3" of="$OUT" bs=512 seek=17 conv=notrunc status=none
+
+echo "[HCL LINK OK] Linked -> $OUT"
+[ "$2" = "--run" ] && qemu-system-i386 -drive format=raw,file="$OUT"
